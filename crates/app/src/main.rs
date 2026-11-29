@@ -26,6 +26,7 @@ mod persist;
 mod tray;
 
 use langowanserver_core::i18n::Translator;
+use tauri::Manager;
 
 fn main() {
     let builder = tauri::Builder::default()
