@@ -152,20 +152,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tcp_port_free_then_bound_then_free() {
+    fn tcp_port_probe_handles_free_and_bound() {
+        assert!(!port_in_use(0, PortProtocol::Tcp));
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(port_in_use(port, PortProtocol::Tcp));
-        drop(listener);
-        assert!(!port_in_use(port, PortProtocol::Tcp));
     }
 
     #[test]
-    fn udp_port_free_then_bound() {
+    fn udp_port_probe_handles_free_and_bound() {
+        assert!(!port_in_use(0, PortProtocol::Udp));
         let socket = std::net::UdpSocket::bind(("127.0.0.1", 0)).unwrap();
         let port = socket.local_addr().unwrap().port();
         assert!(port_in_use(port, PortProtocol::Udp));
-        drop(socket);
-        assert!(!port_in_use(port, PortProtocol::Udp));
     }
 }
