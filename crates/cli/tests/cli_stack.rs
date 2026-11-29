@@ -5,7 +5,7 @@
 //! absent — the milestone rules require skip-if-absent, not fake failures.
 
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 #[cfg(unix)]
 const START_CMD: &[&str] = &["sleep", "120"];
@@ -39,19 +39,24 @@ fn helper_available() -> bool {
 }
 
 fn run_cli(args: &[&str], cwd: &Path) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_langowanserver"))
+    // File-backed capture avoids waiting for EOF on anonymous pipes that a
+    // detached Windows service process can keep inherited after the CLI exits.
+    let stdout = tempfile::NamedTempFile::new().expect("failed to create CLI stdout capture");
+    let stderr = tempfile::NamedTempFile::new().expect("failed to create CLI stderr capture");
+    let mut out = Command::new(env!("CARGO_BIN_EXE_langowanserver"))
         .args(args)
         .current_dir(cwd)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(stdout.reopen().expect("failed to open CLI stdout capture"))
+        .stderr(stderr.reopen().expect("failed to open CLI stderr capture"))
+        .spawn()
         .expect("failed to spawn the langowanserver binary");
-    (
-        out.status.success(),
-        format!(
-            "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        ),
-    )
+    let status = out
+        .wait()
+        .expect("failed to wait for the langowanserver binary");
+    let stdout = std::fs::read_to_string(stdout.path()).expect("failed to read CLI stdout capture");
+    let stderr = std::fs::read_to_string(stderr.path()).expect("failed to read CLI stderr capture");
+    (status.success(), format!("{stdout}{stderr}"))
 }
 
 #[test]
