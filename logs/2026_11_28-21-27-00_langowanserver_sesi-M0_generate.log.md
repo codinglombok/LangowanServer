@@ -110,7 +110,27 @@ session-1 log adds nothing that is not already in the restored copy
   checks `data-i18n-title="tabs-disabled-tooltip"` ×3 in the HTML plus the
   `tech_debt.md` reference inside `locales/en.ftl`.
 
-## REALITY REPORT (M0, post-acceptance-audit)
+## Real test output
+
+The original session's raw Cargo stdout was not retained. The results in
+"Work done" item 3 are recorded summaries, not verbatim output. The CI run
+that prompted this correction produced:
+
+```
+$ bash .github/scripts/check_audit_trail.sh
+AUDIT-TRAIL ERROR: 2026_11_28-21-27-00_langowanserver_sesi-M0_generate.log.md: missing required section '## Reality report'
+AUDIT-TRAIL ERROR: 2026_11_28-21-27-00_langowanserver_sesi-M0_generate.log.md: missing required section '## Real test output'
+audit-trail check FAILED
+```
+
+After correcting the required sections:
+
+```
+$ bash .github/scripts/check_audit_trail.sh
+audit-trail check: OK
+```
+
+## Reality report (M0, post-acceptance-audit)
 
 - **(a) Truly works (verified this session):** 47 Rust tests pass;
   fmt/clippy clean; i18n/tech-debt/audit-trail guards pass; 12 seed locales
