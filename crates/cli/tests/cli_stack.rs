@@ -43,7 +43,7 @@ fn run_cli(args: &[&str], cwd: &Path) -> (bool, String) {
     // detached Windows service process can keep inherited after the CLI exits.
     let stdout = tempfile::NamedTempFile::new().expect("failed to create CLI stdout capture");
     let stderr = tempfile::NamedTempFile::new().expect("failed to create CLI stderr capture");
-    let out = Command::new(env!("CARGO_BIN_EXE_langowanserver"))
+    let mut out = Command::new(env!("CARGO_BIN_EXE_langowanserver"))
         .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
