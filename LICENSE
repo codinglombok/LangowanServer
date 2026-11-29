@@ -1,0 +1,12 @@
+LangowanServer is dual-licensed under your choice of:
+
+  * the MIT License (LICENSE-MIT), or
+  * the Apache License, Version 2.0 (LICENSE-APACHE).
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work, as defined in the Apache-2.0 license,
+shall be dual licensed as above, without any additional terms or conditions.
+
+Why dual licensing, and what it means for users and packagers, is explained
+in docs/adr/ADR-0003-license.md and summarized in about/license.md.
+Downloaded server runtimes keep their own licenses (ADR-0002).

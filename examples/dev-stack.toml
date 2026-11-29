@@ -1,0 +1,35 @@
+# Example LangowanServer stack file — Unix (Linux/macOS), M0 plain-process mode.
+#
+# Usage:
+#   cp examples/dev-stack.toml langowanserver.toml
+#   langowanserver status
+#   langowanserver start demo-sleeper
+#   langowanserver stop demo-sleeper
+#
+# This example is intentionally harmless: `sleep` starts no real server and
+# simply keeps a process alive so you can watch the dashboard state change.
+# Real services (Apache, MySQL, ...) are wired in later milestones by
+# installing official distributions — never binaries committed to this repo
+# (see docs/adr/ADR-0002).
+#
+# Rule: `start` is an argument vector. LangowanServer never runs it through a
+# shell, so there is no quoting/interpolation layer to misuse.
+
+[stack]
+name = "example"
+
+[service.demo-sleeper]
+display_name = "Demo sleeper (safe no-op)"
+kind = "tool"
+enabled = true
+ports = [{ port = 8080, protocol = "tcp", label = "http-demo" }]
+
+[service.demo-sleeper.process]
+start = ["sleep", "3600"]
+
+# A disabled entry shows as `disabled` in `status` and cannot be started from
+# the dashboard's default actions until enabled here.
+[service.demo-fpm]
+display_name = "Example disabled entry"
+kind = "php-runtime"
+enabled = false

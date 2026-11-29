@@ -1,0 +1,9 @@
+[package]
+name = "langowanserver-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Transactional configuration editors for LangowanServer (httpd.conf, nginx.conf, php.ini, my.cnf) — M1 skeleton."
+
+[dependencies]

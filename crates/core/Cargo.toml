@@ -1,0 +1,18 @@
+[package]
+name = "langowanserver-core"
+description = "Domain model for LangowanServer: stacks, services, ports, projects, version catalogs, and UI string localization."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+fluent = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+unic-langid = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }

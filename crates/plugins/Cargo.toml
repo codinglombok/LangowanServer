@@ -1,0 +1,9 @@
+[package]
+name = "langowanserver-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Declarative plugin registry for LangowanServer: TOML manifests, enable/disable state, launcher (M5 skeleton)."
+
+[dependencies]

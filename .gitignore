@@ -1,0 +1,12 @@
+# Rust / Cargo
+/target
+
+# Editor and OS noise
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local run state produced by the CLI / app (pid files, logs)
+.langowanserver/

@@ -1,0 +1,16 @@
+[package]
+name = "langowanserver-app"
+description = "LangowanServer desktop shell (Tauri v2): dashboard v0 with service cards, tray icon, en/id locale switcher and a static About page."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+langowanserver-core = { workspace = true }
+langowanserver-services = { workspace = true }
+serde = { workspace = true }
+tauri = { version = "2", features = ["tray-icon"] }

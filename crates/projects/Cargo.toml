@@ -1,0 +1,9 @@
+[package]
+name = "langowanserver-projects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Project templates and scaffolding for LangowanServer (PHP native, WordPress, Laravel) — M5 skeleton."
+
+[dependencies]

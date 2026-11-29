@@ -1,0 +1,89 @@
+name: artifacts
+
+# Ready-to-use binary packages as run artifacts (workflow_dispatch only).
+# Signed installers arrive with M7 (docs/tech_debt.md #7); this ships the
+# raw release binaries + docs + licenses per OS.
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+            archive: tar.gz
+          - os: windows-latest
+            platform: windows-x64
+            archive: zip
+          - os: macos-latest
+            platform: macos-arm64
+            archive: tar.gz
+          - os: macos-13
+            platform: macos-x64
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri v2 Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --workspace
+
+      - name: Stage package (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          version="0.1.0"
+          out="langowanserver-${version}-${{ matrix.platform }}"
+          mkdir -p "stage/${out}"
+          cp target/release/langowanserver target/release/lsrv \
+             target/release/langowanserver-app "stage/${out}/" 2>/dev/null || \
+          cp target/release/langowanserver.exe target/release/lsrv.exe \
+             target/release/langowanserver-app.exe "stage/${out}/" || true
+          cp README.md LICENSE LICENSE-MIT LICENSE-APACHE "stage/${out}/"
+          cp -r docs "stage/${out}/docs"
+          tar -czf "${out}.tar.gz" -C stage "${out}"
+
+      - name: Stage package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "0.1.0"
+          $out = "langowanserver-$version-${{ matrix.platform }}"
+          New-Item -ItemType Directory -Force -Path "stage/$out" | Out-Null
+          Copy-Item target/release/langowanserver.exe,"target/release/lsrv.exe","target/release/langowanserver-app.exe" "stage/$out/"
+          Copy-Item README.md,LICENSE,LICENSE-MIT,LICENSE-APACHE "stage/$out/"
+          Copy-Item docs "stage/$out/docs" -Recurse
+          Compress-Archive -Path "stage/$out" -DestinationPath "$out.zip"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: langowanserver-${{ matrix.platform }}
+          path: |
+            langowanserver-*.tar.gz
+            langowanserver-*.zip
+          if-no-files-found: error

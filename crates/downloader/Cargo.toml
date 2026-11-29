@@ -1,0 +1,9 @@
+[package]
+name = "langowanserver-downloader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Runtime distribution downloader for LangowanServer: fetch + SHA-256 verify + extract (M2 skeleton)."
+
+[dependencies]

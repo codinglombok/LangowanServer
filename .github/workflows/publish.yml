@@ -1,0 +1,45 @@
+name: publish
+
+# After a release is published: push library crates to crates.io.
+# GATED OFF until the lib crates carry real value (M2: core+services are
+# genuinely useful; downloader/config follow). Set the repository variable
+# PUBLISH_ENABLED=true (and the CARGO_REGISTRY_TOKEN secret) to activate.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  crates-io:
+    if: ${{ vars.PUBLISH_ENABLED == 'true' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify workspace is clean for publishing
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
+      # Library crates only (the CLI/app are better installed via
+      # cargo install --git once the product stabilizes). Order matters:
+      # core first, then services (depends on core).
+      - name: Publish langowanserver-core
+        run: cargo publish -p langowanserver-core
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+      - name: Publish langowanserver-services
+        run: cargo publish -p langowanserver-services
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  # GHCR container: deliberately NOT built in M0 — a desktop GUI app in a
+  # container has no user value and would imply docker-first usage that we
+  # do not support. Revisit only if a headless control-plane deployment
+  # story is ever added (would need its own ADR).

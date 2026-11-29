@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="win-title"></title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1 data-i18n="app-title"></h1>
+    </div>
+    <nav id="tabs">
+      <button type="button" class="tab active" id="tab-dashboard" data-i18n="tab-dashboard"></button>
+      <button type="button" class="tab disabled" data-tab="config" disabled aria-disabled="true"
+              data-i18n-title="tabs-disabled-tooltip">
+        <span data-i18n="tab-config"></span><span class="planned" data-i18n="tabs-disabled-label"></span>
+      </button>
+      <button type="button" class="tab disabled" data-tab="install" disabled aria-disabled="true"
+              data-i18n-title="tabs-disabled-tooltip">
+        <span data-i18n="tab-install"></span><span class="planned" data-i18n="tabs-disabled-label"></span>
+      </button>
+      <button type="button" class="tab disabled" data-tab="plugins" disabled aria-disabled="true"
+              data-i18n-title="tabs-disabled-tooltip">
+        <span data-i18n="tab-plugins"></span><span class="planned" data-i18n="tabs-disabled-label"></span>
+      </button>
+      <button type="button" class="tab" id="tab-about" data-i18n="tab-about"></button>
+    </nav>
+    <label class="locale-picker">
+      <span data-i18n="locale-label"></span>
+      <select id="locale-select"></select>
+    </label>
+  </header>
+
+  <main>
+    <section id="panel-dashboard">
+      <div id="demo-banner" class="banner" hidden data-i18n="demo-banner"></div>
+
+      <div id="stack-bar" hidden>
+        <span id="stack-label" class="stack-name"></span>
+        <span id="stack-path" class="stack-path"></span>
+      </div>
+
+      <div id="stack-error" class="banner error" hidden></div>
+
+      <div id="empty-state" class="empty" hidden>
+        <h2 data-i18n="dash-no-stack-title"></h2>
+        <p data-i18n="dash-no-stack-hint"></p>
+      </div>
+
+      <div id="status-line" role="status" aria-live="polite"></div>
+
+      <h2 id="services-title" data-i18n="dash-services-title"></h2>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <section id="panel-about" hidden>
+      <button type="button" id="about-back" class="ghost"></button>
+      <h2 data-i18n="about-about-heading"></h2>
+      <pre id="about-about" class="md"></pre>
+      <h2 data-i18n="about-license-heading"></h2>
+      <pre id="about-license" class="md"></pre>
+      <h2 data-i18n="about-donate-heading"></h2>
+      <pre id="about-donate" class="md"></pre>
+    </section>
+  </main>
+
+  <footer>
+    <span id="footer-version"></span>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

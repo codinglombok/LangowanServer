@@ -1,0 +1,120 @@
+name: release
+
+# Tag v* -> full package matrix -> draft GitHub Release + SHA256SUMS.
+# Publishing installers (NSIS/MSI/DMG/deb/rpm/AppImage) and code signing
+# are M7 work (docs/tech_debt.md #7); until then releases ship the raw
+# binaries, checksummed.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x64
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-arm64
+          - os: macos-13
+            platform: macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri v2 Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --workspace
+
+      - name: Stage package (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          out="langowanserver-${version}-${{ matrix.platform }}"
+          mkdir -p "stage/${out}"
+          cp target/release/langowanserver target/release/lsrv \
+             target/release/langowanserver-app "stage/${out}/"
+          cp README.md LICENSE LICENSE-MIT LICENSE-APACHE "stage/${out}/"
+          cp -r docs "stage/${out}/docs"
+          tar -czf "${out}.tar.gz" -C stage "${out}"
+          sha256sum "${out}.tar.gz" > "${out}.tar.gz.sha256"
+
+      - name: Stage package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $out = "langowanserver-$version-${{ matrix.platform }}"
+          New-Item -ItemType Directory -Force -Path "stage/$out" | Out-Null
+          Copy-Item target/release/langowanserver.exe,"target/release/lsrv.exe","target/release/langowanserver-app.exe" "stage/$out/"
+          Copy-Item README.md,LICENSE,LICENSE-MIT,LICENSE-APACHE "stage/$out/"
+          Copy-Item docs "stage/$out/docs" -Recurse
+          Compress-Archive -Path "stage/$out" -DestinationPath "$out.zip"
+          $hash = (Get-FileHash "$out.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $out.zip" | Out-File -Encoding ascii "$out.zip.sha256"
+
+      - name: Upload checksummed package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: |
+            langowanserver-*.tar.gz
+            langowanserver-*.tar.gz.sha256
+            langowanserver-*.zip
+            langowanserver-*.zip.sha256
+          if-no-files-found: error
+
+  draft-release:
+    name: draft release + SHA256SUMS
+    needs: package
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Aggregate SHA256SUMS
+        shell: bash
+        run: |
+          cd dist
+          cat *.sha256 > SHA256SUMS
+          rm -f -- *.sha256
+          cat SHA256SUMS
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            dist/*

@@ -1,0 +1,27 @@
+# Example LangowanServer stack file — Windows, M0 plain-process mode.
+#
+# Usage:
+#   copy examples\dev-stack.windows.toml langowanserver.toml
+#   langowanserver status
+#   langowanserver start demo-pinger
+#   langowanserver stop demo-pinger
+#
+# This example is intentionally harmless: `ping -n 3600 127.0.0.1` starts no
+# real server and simply keeps a process alive so you can watch the dashboard
+# state change. `taskkill` (graceful) and TerminateProcess (fallback) are used
+# for stopping.
+#
+# Rule: `start` is an argument vector. LangowanServer never runs it through a
+# shell (cmd.exe), so there is no quoting/interpolation layer to misuse.
+
+[stack]
+name = "example"
+
+[service.demo-pinger]
+display_name = "Demo pinger (safe no-op)"
+kind = "tool"
+enabled = true
+ports = [{ port = 8080, protocol = "tcp", label = "http-demo" }]
+
+[service.demo-pinger.process]
+start = ["ping", "-n", "3600", "127.0.0.1"]

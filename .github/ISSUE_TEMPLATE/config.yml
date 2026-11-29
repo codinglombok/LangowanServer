@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussions
+    url: https://github.com/codinglombok/LangowanServer/discussions
+    about: Questions, milestone scope discussions, and "how do I…" — see also docs/ for the authoritative answers.
+  - name: Documentation
+    url: https://github.com/codinglombok/LangowanServer/tree/main/docs
+    about: Masterplan, architecture, roadmap, tech-debt ledger and ADRs. Many "issues" are answered there.
+  - name: Security reports
+    url: https://github.com/codinglombok/LangowanServer/discussions/categories/security
+    about: Suspected vulnerabilities (especially plugin-manifest or downloader bypasses) — please describe impact privately rather than in a public issue.
