@@ -1,32 +1,50 @@
 //! Fetch, checksum-verify and extract runtime distributions (ADR-0002).
 //!
-//! **Skeleton crate — planned for milestone M2.** It exists in the M0
-//! workspace so the module boundaries are real and CI compiles it on every
-//! platform; it deliberately ships no behavior yet. Every planned entry point
-//! returns an explicit `unimplemented!` marker tied to a ledger entry in
-//! `docs/tech_debt.md` instead of pretending to work.
+//! **Implemented in M1** (was a skeleton; tech_debt #10 closed). The crate
+//! turns a [`langowanserver_core::catalog::RuntimeManifest`] into an
+//! installed runtime directory:
 //!
-//! Planned contract (M2): download `PlatformPackage.url` (from
-//! `langowanserver-core`'s [`langowanserver_core::catalog`] manifests) to a
-//! temp file, verify the SHA-256 checksum **before** extraction, extract into
-//! the data dir, and record provenance. Blocking I/O runs via
-//! `spawn_blocking` at the app layer.
+//! 1. **Resolve** — [`registry::ManifestRegistry::load_dir`] loads every
+//!    `manifests/<id>.toml` and validates it. An unknown runtime fails with
+//!    the full list of supported ids — no silent fallbacks, no fake progress.
+//! 2. **Download** — async (`reqwest` + `tokio`), redirect-limited,
+//!    size-capped, **resumable**: interrupted downloads continue from the
+//!    `.part` file via HTTP `Range` when the server supports it, and restart
+//!    from zero when it does not (both are safe; only the checksum decides).
+//!    Mirrors from the manifest are tried in order on network failures — but
+//!    a checksum mismatch aborts immediately (a mirror serving different
+//!    bytes is treated as hostile).
+//! 3. **Verify** — SHA-256 is computed *while streaming* and re-checked from
+//!    disk **before** extraction; a mismatch means "nothing was installed".
+//! 4. **Extract** — zip / tar.gz / tar.xz with zip-slip protection
+//!    (`extract::extract`): absolute paths, `..` components, drive-letter
+//!    prefixes and backslash names are rejected; symlinks/hardlinks are
+//!    rejected outright. `tar-bz2` is an explicit "not supported yet" error
+//!    (tech_debt #18).
+//! 5. **Install** — extraction happens in a deterministic `.tmp-` workspace
+//!    (so resume works across runs) and the final directory appears by an
+//!    atomic rename; existing installs are never overwritten
+//!    (`AlreadyInstalled`). A `provenance.json` (url, sha256, target, date,
+//!    app version) lands inside every install.
+//!
+//! Progress events ([`progress::ProgressEvent`]) cover every phase and are
+//! consumed by the CLI (progress lines) and, later, the GUI. Blocking work
+//! (extraction) runs inside `spawn_blocking` so callers never stall an async
+//! runtime.
+//!
+//! Boundary contract: boundary crates may drive this with their own progress
+//! sink; the CLI builds a single-threaded tokio runtime per command.
 
-use std::path::Path;
+pub mod error;
+pub mod extract;
+pub mod fetch;
+pub mod install;
+pub mod progress;
+pub mod registry;
 
-/// Download `url`, verify it against `sha256` (64 hex chars), then extract
-/// into `dest_dir`. Returns the path of the verified archive on disk.
-///
-/// `unimplemented!("tech_debt #10")` — this is milestone M2 work; see
-/// `docs/tech_debt.md` entry #10 and `docs/adr/ADR-0002.md`.
-pub fn download_and_verify(_url: &str, _sha256: &str, _dest_dir: &Path) -> String {
-    unimplemented!("tech_debt #10")
-}
-
-/// Extract a previously downloaded archive (tar.gz/tar.xz/tar.bz2/zip) into
-/// `dest_dir`, stripping `strip_components` leading path components.
-///
-/// `unimplemented!("tech_debt #10")` — milestone M2 work.
-pub fn extract_archive(_archive: &Path, _dest_dir: &Path, _strip_components: u32) {
-    unimplemented!("tech_debt #10")
-}
+pub use error::{DownloaderError, Result};
+pub use install::{
+    current_target, install_package, InstallLayout, InstallOptions, DEFAULT_MAX_BYTES,
+};
+pub use progress::{Phase, ProgressEvent, ProgressSink};
+pub use registry::ManifestRegistry;

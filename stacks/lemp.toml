@@ -1,0 +1,21 @@
+# LEMP — Nginx + MySQL + PHP (E = "engine-x").
+# PHP uses the non-thread-safe (NTS) build: nginx talks to PHP via FastCGI
+# (PHP-FPM), where NTS is the recommended variant.
+
+id = "lemp"
+display_name = "LEMP"
+description = "Nginx + MySQL + PHP (FastCGI) — the classic nginx web stack"
+
+[[runtimes]]
+runtime = "nginx"
+role = "web-server"
+
+[[runtimes]]
+runtime = "mysql"
+role = "database"
+
+[[runtimes]]
+runtime = "php"
+role = "php-runtime"
+variant = "nts"
+php_extensions = []

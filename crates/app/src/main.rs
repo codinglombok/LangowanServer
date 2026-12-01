@@ -26,13 +26,13 @@ mod persist;
 mod tray;
 
 use langowanserver_core::i18n::Translator;
-use tauri::Manager;
 
 fn main() {
     let builder = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::dashboard_state,
             commands::service_action,
+            commands::service_events,
             commands::get_locale,
             commands::get_translations,
             commands::set_locale,

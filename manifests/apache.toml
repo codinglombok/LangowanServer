@@ -1,0 +1,45 @@
+# Apache HTTP Server (id: apache)
+#
+# Official project page: https://httpd.apache.org/ (ASF; Apache-2.0 license).
+# ASF publishes no official Windows binaries; the Win64 build below is the
+# Apache Lounge distribution, the most widely used community build referenced
+# by the ASF's own Windows documentation. No redistribution — the archive is
+# fetched at install time and verified (ADR-0002).
+#
+# Checksum provenance (per package):
+# - linux-x64 (source tarball): sha256 copied from the official sidecar file
+#   https://downloads.apache.org/httpd/httpd-2.4.71.tar.gz.sha256
+# - windows-x64: sha256 published by Apache Lounge in
+#   https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.71-261112-Win64-VS18.zip.txt
+#   AND independently computed from the downloaded archive (values match).
+#
+# Notes:
+# - The Linux package is a *source* distribution (package_kind = "source");
+#   extracting it yields a source tree, not a runnable server. Building it is
+#   planned work (docs/tech_debt.md #19).
+# - Windows layout verified: the zip contains Apache24/ with bin/httpd.exe
+#   (strip_components = 1).
+
+id = "apache"
+display_name = "Apache HTTP Server"
+category = "web-server"
+homepage = "https://httpd.apache.org/"
+
+[[versions]]
+version = "2.4.71"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://downloads.apache.org/httpd/httpd-2.4.71.tar.gz"
+sha256 = "6b0433674ded858d2ac01e95345935ce127d5d287471762f0a7f10f4969cbfe8"
+archive = "tar-gz"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "windows-x64"
+url = "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.71-261112-Win64-VS18.zip"
+sha256 = "44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc"
+archive = "zip"
+strip_components = 1
+binaries = ["bin/httpd.exe"]

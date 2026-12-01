@@ -5,18 +5,27 @@
 //! `tauri::async_runtime::spawn_blocking`, per the workspace quality bar.
 //! UI strings are never hardcoded: they are resolved with
 //! `langowanserver_core::i18n::Translator` and returned as finished text.
+//!
+//! M2 additions: services declared `management = "native"` are driven by the
+//! per-OS native controller (Windows SCM via sc.exe + UAC, macOS launchd,
+//! Linux systemd user units — automatic plain fallback), every service
+//! action is recorded into the in-app event ring (mirrored to
+//! `<run_dir>/service-events.jsonl`, served to the webview by
+//! [`service_events`]), and PostgreSQL/MongoDB cards render disabled with a
+//! tech_debt #21 pointer (service control lands in M5).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use langowanserver_core::i18n::{self, Translator};
 use langowanserver_core::service::ServiceState;
-use langowanserver_core::stack::{Stack, STACK_FILE_NAME};
+use langowanserver_core::stack::{ManagementMode, Stack, STACK_FILE_NAME};
 use langowanserver_core::APP_VERSION;
 use langowanserver_services::{
-    port_in_use, PlainProcessController, ServiceController, ServicesError,
+    format_epoch, EventLog, NativeServiceController, PlainProcessController, ServiceController,
+    ServicesError,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -31,12 +40,17 @@ pub const DEFAULT_STOP_TIMEOUT: Duration = Duration::from_secs(30);
 /// without a restart.
 pub struct AppState {
     locale: Mutex<String>,
+    /// Shared event logs per run dir — the in-app ring buffer lives inside
+    /// each `EventLog`, so both controllers record into the same instance
+    /// the webview reads.
+    event_logs: Mutex<HashMap<PathBuf, Arc<EventLog>>>,
 }
 
 impl AppState {
     pub fn with_locale(locale: String) -> Self {
         Self {
             locale: Mutex::new(locale),
+            event_logs: Mutex::new(HashMap::new()),
         }
     }
 
@@ -51,6 +65,18 @@ impl AppState {
         if let Ok(mut guard) = self.locale.lock() {
             *guard = locale;
         }
+    }
+
+    /// One shared `EventLog` per run dir (created on first use).
+    pub fn event_log_for(&self, run_dir: &Path) -> Arc<EventLog> {
+        let mut logs = match self.event_logs.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        Arc::clone(
+            logs.entry(run_dir.to_path_buf())
+                .or_insert_with(|| Arc::new(EventLog::new(run_dir.join("service-events.jsonl")))),
+        )
     }
 }
 
@@ -77,6 +103,12 @@ pub struct ServiceCard {
     pub pid: Option<u32>,
     pub enabled: bool,
     pub can_control: bool,
+    /// Pre-formatted reason shown as the buttons' tooltip when the service
+    /// cannot be controlled (disabled entry, or a runtime whose control is
+    /// deferred — PostgreSQL/MongoDB, tech_debt #21).
+    pub control_hint: Option<String>,
+    /// `management = "native"` services are driven by the per-OS backend.
+    pub management_native: bool,
     pub ports: Vec<PortInfo>,
 }
 
@@ -91,6 +123,18 @@ pub struct DashboardState {
     pub services: Vec<ServiceCard>,
 }
 
+/// One service-action event line for the dashboard's activity panel.
+#[derive(Serialize)]
+pub struct EventLine {
+    /// UTC timestamp, formatted (`2026-11-29T21:00:00Z`).
+    pub time_label: String,
+    pub backend: String,
+    pub action: String,
+    pub service: String,
+    pub outcome: String,
+    pub detail: String,
+}
+
 #[derive(Serialize)]
 pub struct AboutContent {
     pub about: String,
@@ -101,6 +145,18 @@ pub struct AboutContent {
 const ABOUT_MD: &str = include_str!("../../../about/about.md");
 const LICENSE_MD: &str = include_str!("../../../about/license.md");
 const DONATE_MD: &str = include_str!("../../../about/donate.md");
+
+/// Runtimes whose native service control is deferred to M5 (tech_debt #21);
+/// must mirror `services::native::DEFERRED_RUNTIMES`.
+const DEFERRED_RUNTIMES: &[&str] = &["postgresql", "mongodb"];
+
+/// `Some(runtime)` when this service's control is deferred.
+fn deferred_runtime(svc: &langowanserver_core::stack::Service) -> Option<String> {
+    svc.runtime
+        .as_ref()
+        .filter(|rt| DEFERRED_RUNTIMES.contains(&rt.to_lowercase().as_str()))
+        .cloned()
+}
 
 // ---------------------------------------------------------------------------
 // Stack loading helpers
@@ -160,14 +216,45 @@ fn load_stack(app: &AppHandle, translator: &Translator) -> Option<LoadedStack> {
     }
 }
 
+/// Both controllers for one stack; `native` records into the shared event
+/// log, plain too (every service action lands in the ring, scope 6).
+struct Controllers {
+    plain: PlainProcessController,
+    native: NativeServiceController,
+}
+
+impl Controllers {
+    fn build(run_dir: &Path, events: Arc<EventLog>) -> Self {
+        Self {
+            plain: PlainProcessController::with_event_log(run_dir, Arc::clone(&events)),
+            native: NativeServiceController::with_event_log(run_dir, events),
+        }
+    }
+
+    fn for_service(&self, svc: &langowanserver_core::stack::Service) -> &dyn ServiceController {
+        match svc.management.unwrap_or(ManagementMode::Plain) {
+            ManagementMode::Plain => &self.plain,
+            ManagementMode::Native => &self.native,
+        }
+    }
+}
+
 fn service_card(
     svc: &langowanserver_core::stack::Service,
-    controller: &PlainProcessController,
+    controllers: &Controllers,
     translator: &Translator,
 ) -> ServiceCard {
+    let deferred = deferred_runtime(svc);
     // A state error (e.g. unreadable pid file) renders as "unknown"; the
-    // cause stays visible in the CLI and in logs, not hidden.
-    let state = controller.state(svc).unwrap_or(ServiceState::Unknown);
+    // cause stays visible in the CLI and in the event log, not hidden.
+    let state = if deferred.is_some() {
+        ServiceState::Unknown
+    } else {
+        controllers
+            .for_service(svc)
+            .state(svc)
+            .unwrap_or(ServiceState::Unknown)
+    };
     let state_label = if !svc.enabled {
         translator.message("state-disabled")
     } else {
@@ -178,8 +265,16 @@ fn service_card(
     } else {
         state.to_string()
     };
-    let pid = if state == ServiceState::Running {
-        controller.running_pid(svc).ok().flatten()
+    let pid = if state == ServiceState::Running && deferred.is_none() {
+        controllers.plain.running_pid(svc).ok().flatten()
+    } else {
+        None
+    };
+    let can_control = svc.enabled && svc.process.is_some() && deferred.is_none();
+    let control_hint = if let Some(runtime) = &deferred {
+        Some(translator.message_with("card-deferred-hint", &[("runtime", runtime.clone())]))
+    } else if !can_control {
+        Some(translator.message("card-no-control-hint"))
     } else {
         None
     };
@@ -187,7 +282,7 @@ fn service_card(
         .ports
         .iter()
         .map(|port| {
-            let in_use = port_in_use(port.port, port.protocol);
+            let in_use = langowanserver_services::port_in_use(port.port, port.protocol);
             PortInfo {
                 port: port.port,
                 protocol_label: translator.message(&i18n::proto_key(port.protocol)),
@@ -204,7 +299,9 @@ fn service_card(
         state_raw,
         pid,
         enabled: svc.enabled,
-        can_control: svc.enabled && svc.process.is_some(),
+        can_control,
+        control_hint,
+        management_native: svc.management == Some(ManagementMode::Native),
         ports,
     }
 }
@@ -219,11 +316,12 @@ fn build_dashboard(app: &AppHandle) -> DashboardState {
             let services = match &data.error {
                 Some(_) => Vec::new(),
                 None => {
-                    let controller = PlainProcessController::new(&data.run_dir);
+                    let events = app.state::<AppState>().event_log_for(&data.run_dir);
+                    let controllers = Controllers::build(&data.run_dir, events);
                     data.stack
                         .services
                         .iter()
-                        .map(|svc| service_card(svc, &controller, &translator))
+                        .map(|svc| service_card(svc, &controllers, &translator))
                         .collect()
                 }
             };
@@ -278,14 +376,23 @@ fn perform_action(app: &AppHandle, id: &str, action: &str) -> Result<String, Str
         .stack
         .service(id)
         .ok_or_else(|| translator.message_with("msg-no-service", &[("id", id.to_string())]))?;
-    let controller = PlainProcessController::new(&loaded.run_dir);
+    if let Some(runtime) = deferred_runtime(svc) {
+        return Err(translator.message_with(
+            "msg-runtime-deferred",
+            &[("id", id.to_string()), ("runtime", runtime)],
+        ));
+    }
+    let events = app.state::<AppState>().event_log_for(&loaded.run_dir);
+    let controllers = Controllers::build(&loaded.run_dir, events);
+    let controller = controllers.for_service(svc);
 
     match action {
         "start" => {
             controller
                 .start(svc)
                 .map_err(|err| translate_control_error(&translator, err))?;
-            let pid = controller
+            let pid = controllers
+                .plain
                 .running_pid(svc)
                 .ok()
                 .flatten()
@@ -322,8 +429,58 @@ fn translate_control_error(translator: &Translator, err: ServicesError) -> Strin
         ServicesError::NoProcessSpec { id } => {
             translator.message_with("msg-no-process", &[("id", id.clone())])
         }
+        ServicesError::NotInstalled { id } => {
+            translator.message_with("msg-not-installed", &[("id", id.clone())])
+        }
+        ServicesError::RuntimeDeferred { runtime } => translator.message_with(
+            "msg-runtime-deferred",
+            &[("id", runtime.clone()), ("runtime", runtime.clone())],
+        ),
         other => translator.message_with("msg-action-failed", &[("reason", other.to_string())]),
     }
+}
+
+/// The service-action event log for the dashboard activity panel: the
+/// in-app ring buffer when it has content (this app recorded the actions),
+/// otherwise the tail of the JSONL mirror (actions recorded by previous
+/// runs, e.g. the CLI).
+#[tauri::command]
+pub async fn service_events(
+    lines: Option<usize>,
+    app: AppHandle,
+) -> Result<Vec<EventLine>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let locale = app.state::<AppState>().locale();
+        let translator = translator_or_fallback(&locale);
+        let Some(loaded) = load_stack(app, &translator) else {
+            return Ok(Vec::new());
+        };
+        if loaded.error.is_some() {
+            return Ok(Vec::new());
+        }
+        let keep = lines.unwrap_or(100).max(1);
+        let events = app.state::<AppState>().event_log_for(&loaded.run_dir);
+        let mut items = events.ring_snapshot();
+        if items.is_empty() {
+            items = events.read_recent(keep);
+        }
+        if items.len() > keep {
+            items.split_off(items.len() - keep);
+        }
+        Ok(items
+            .into_iter()
+            .map(|event| EventLine {
+                time_label: format_epoch(event.ts),
+                backend: event.backend,
+                action: event.action,
+                service: event.service,
+                outcome: event.outcome,
+                detail: event.detail,
+            })
+            .collect())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 /// The active locale (persisted across restarts via `persist`).

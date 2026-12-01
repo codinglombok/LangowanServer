@@ -12,6 +12,7 @@
 //!    previous content (quality bar, `docs/architecture.md`).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -45,6 +46,29 @@ pub struct ProcessSpec {
     pub pid_file: Option<PathBuf>,
 }
 
+/// How a service is driven by [`langowanserver_services`].
+///
+/// * [`ManagementMode::Plain`] (default) — detached process + pid file (M0).
+/// * [`ManagementMode::Native`] — registered as a real OS service: Windows SCM
+///   (`langowanserver-<id>`), macOS launchd user agent, or a systemd user
+///   unit (M2, tech_debt #1); Linux without systemd falls back to plain
+///   automatically (containers, WSL1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ManagementMode {
+    Plain,
+    Native,
+}
+
+impl fmt::Display for ManagementMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Plain => "plain",
+            Self::Native => "native",
+        })
+    }
+}
+
 /// One service inside a stack (domain view; the `id` is always present).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Service {
@@ -57,6 +81,15 @@ pub struct Service {
     pub ports: Vec<PortSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub process: Option<ProcessSpec>,
+    /// How the service is controlled (default: plain detached process).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub management: Option<ManagementMode>,
+    /// Which manifest runtime backs this service (e.g. `apache`, `mysql`).
+    /// Used by the dashboard to mark runtimes whose service control is
+    /// deferred (PostgreSQL/MongoDB land in M5 — tech_debt #21) and by the
+    /// native controller to refuse those runtimes explicitly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
 }
 
 fn default_enabled() -> bool {
@@ -96,6 +129,15 @@ impl Stack {
             }
             if svc.display_name.trim().is_empty() {
                 return Err(CoreError::InvalidDisplayName { id: svc.id.clone() });
+            }
+            if let Some(runtime) = &svc.runtime {
+                if !is_valid_id(runtime) {
+                    return Err(CoreError::InvalidRuntimeId {
+                        id: svc.id.clone(),
+                        runtime: runtime.clone(),
+                        pattern: crate::ids::ID_PATTERN,
+                    });
+                }
             }
             if svc.enabled {
                 let Some(spec) = &svc.process else {
@@ -143,6 +185,8 @@ impl Stack {
                 enabled: entry.enabled,
                 ports: entry.ports,
                 process: entry.process,
+                management: entry.management,
+                runtime: entry.runtime,
             });
         }
         stack.validate()?;
@@ -168,6 +212,8 @@ impl Stack {
                     enabled: svc.enabled,
                     ports: svc.ports.clone(),
                     process: svc.process.clone(),
+                    management: svc.management,
+                    runtime: svc.runtime.clone(),
                 },
             );
         }
@@ -241,6 +287,10 @@ struct ServiceEntry {
     ports: Vec<PortSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     process: Option<ProcessSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    management: Option<ManagementMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    runtime: Option<String>,
 }
 
 #[cfg(test)]
@@ -325,6 +375,8 @@ working_dir = "/tmp"
                         env: BTreeMap::new(),
                         pid_file: None,
                     }),
+                    management: None,
+                    runtime: None,
                 },
                 Service {
                     id: "b".into(),
@@ -342,6 +394,8 @@ working_dir = "/tmp"
                         env: BTreeMap::new(),
                         pid_file: None,
                     }),
+                    management: None,
+                    runtime: None,
                 },
             ],
         };
@@ -365,6 +419,8 @@ working_dir = "/tmp"
                 enabled: true,
                 ports: vec![],
                 process: None,
+                management: None,
+                runtime: None,
             }],
         };
         assert!(matches!(
@@ -382,6 +438,8 @@ working_dir = "/tmp"
             enabled: false,
             ports: vec![],
             process: None,
+            management: None,
+            runtime: None,
         };
         let bad = Stack {
             name: "s".into(),
@@ -452,10 +510,80 @@ working_dir = "/tmp"
                     label: None,
                 }],
                 process: None,
+                management: None,
+                runtime: None,
             }],
         };
         stack.save(&path).unwrap();
         let back = Stack::load(&path).unwrap();
         assert_eq!(back, stack);
+    }
+
+    #[test]
+    fn management_and_runtime_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("stack.toml");
+        let text = r#"
+[stack]
+name = "native-stack"
+
+[service.apache]
+display_name = "Apache 2.4"
+kind = "web-server"
+enabled = false
+runtime = "apache"
+management = "native"
+
+[service.apache.process]
+start = ["apache", "-k", "runservice"]
+"#;
+        fs::write(&path, text).unwrap();
+        let stack = Stack::load(&path).unwrap();
+        let apache = stack.service("apache").unwrap();
+        assert_eq!(apache.management, Some(ManagementMode::Native));
+        assert_eq!(apache.runtime.as_deref(), Some("apache"));
+        stack.save(&path).unwrap();
+        let back = Stack::load(&path).unwrap();
+        assert_eq!(back, stack);
+        // default (missing fields) stays plain-mode for old stack files
+        let legacy = r#"
+[stack]
+name = "legacy"
+
+[service.old]
+display_name = "Old"
+kind = "tool"
+enabled = false
+
+[service.old.process]
+start = ["sleep", "1"]
+"#;
+        let path2 = dir.path().join("legacy.toml");
+        fs::write(&path2, legacy).unwrap();
+        let stack2 = Stack::load(&path2).unwrap();
+        let old = stack2.service("old").unwrap();
+        assert_eq!(old.management, None);
+        assert_eq!(old.runtime, None);
+    }
+
+    #[test]
+    fn invalid_runtime_id_is_rejected() {
+        let stack = Stack {
+            name: "s".into(),
+            services: vec![Service {
+                id: "db".into(),
+                display_name: "DB".into(),
+                kind: ServiceKind::Database,
+                enabled: false,
+                ports: vec![],
+                process: None,
+                management: Some(ManagementMode::Native),
+                runtime: Some("Not A Runtime".into()),
+            }],
+        };
+        assert!(matches!(
+            stack.validate(),
+            Err(CoreError::InvalidRuntimeId { .. })
+        ));
     }
 }

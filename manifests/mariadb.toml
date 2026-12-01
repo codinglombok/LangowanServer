@@ -1,0 +1,44 @@
+# MariaDB Server (id: mariadb)
+#
+# Official project page: https://mariadb.org/download/ (MariaDB Foundation;
+# GPL-2.0). No redistribution — fetched at install time and verified
+# (ADR-0002).
+#
+# Checksum provenance (per package):
+# - linux-x64: computed from the official download at
+#   https://archive.mariadb.org/mariadb-11.8.10/bintar-linux-systemd-x86_64/mariadb-11.8.10-linux-systemd-x86_64.tar.gz
+#   on 2026-11-29 (HTTP 200, 413,068,258 bytes). MariaDB publishes no plain
+#   sha256 sidecar on its archive mirrors, so the checksum was computed
+#   directly from the official artifact; the URL above is the source of truth.
+# - windows-x64: computed from the official download at
+#   https://archive.mariadb.org/mariadb-11.8.10/winx64-packages/mariadb-11.8.10-winx64.zip
+#   (layout verified from the zip central directory: mariadb-11.8.10-winx64/
+#   bin/mariadbd.exe and friends).
+#
+# Notes:
+# - 11.8 is the maintained LTS series; 11.8.10 is the newest patch in it as
+#   of 2026-11-29 (archive.mariadb.org).
+
+id = "mariadb"
+display_name = "MariaDB"
+category = "database"
+homepage = "https://mariadb.org/"
+
+[[versions]]
+version = "11.8.10"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://archive.mariadb.org/mariadb-11.8.10/bintar-linux-systemd-x86_64/mariadb-11.8.10-linux-systemd-x86_64.tar.gz"
+sha256 = "15ca40274597af84fa8f89f8248b37740c5a712c003df80b4c7b32a4486e2027"
+archive = "tar-gz"
+strip_components = 1
+binaries = ["bin/mariadbd", "bin/mariadb"]
+
+[[versions.packages]]
+target = "windows-x64"
+url = "https://archive.mariadb.org/mariadb-11.8.10/winx64-packages/mariadb-11.8.10-winx64.zip"
+sha256 = "05d04b46763ea3dc9111bfc82dc061e0a158c682a73d31ba34b13f2653c88d17"
+archive = "zip"
+strip_components = 1
+binaries = ["bin/mariadbd.exe", "bin/mariadb.exe"]

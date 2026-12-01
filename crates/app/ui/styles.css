@@ -239,6 +239,38 @@ button.ghost {
 
 button.ghost:hover { text-decoration: underline; }
 
+/* ---------- service activity (events ring) ---------- */
+
+ul.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 860px;
+}
+
+ul.events li.event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+ul.events li.event .event-time { color: var(--text-dim); }
+ul.events li.event .event-backend { color: var(--text-dim); }
+ul.events li.event .event-action { font-weight: 600; }
+ul.events li.event .event-service { color: var(--accent); }
+ul.events li.event .event-outcome { font-weight: 600; }
+ul.events li.event.outcome-ok .event-outcome { color: var(--ok, #2e7d32); }
+ul.events li.event.outcome-error .event-outcome { color: var(--danger, #c62828); }
+ul.events li.event .event-detail {
+  color: var(--text-dim);
+  word-break: break-word;
+}
+
 /* ---------- footer ---------- */
 
 footer {

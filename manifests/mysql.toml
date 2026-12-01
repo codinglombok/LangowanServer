@@ -1,0 +1,38 @@
+# MySQL Community Server (id: mysql)
+#
+# Official project page: https://dev.mysql.com/downloads/mysql/ (Oracle;
+# GPL-2.0 with FOSS exception for Community builds). No redistribution —
+# fetched at install time and verified (ADR-0002).
+#
+# Checksum provenance (per package):
+# - linux-x64: computed from the official download at
+#   https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.9-linux-glibc2.17-x86_64-minimal.tar.xz
+#   on 2026-11-29 (HTTP 200, 76,245,672 bytes). dev.mysql.com displays
+#   per-file sha256 only inside its JS download UI and publishes no stable
+#   checksum endpoint or sidecar file, so the checksum was computed directly
+#   from the official artifact; the URL above is the source of truth.
+# - Windows: the winx64 ZIPs for 8.4.9 are not published on cdn.mysql.com
+#   (HTTP 404 as of 2026-11-29), so no windows-x64 package is pinned yet —
+#   an explicit per-target gap, see docs/tech_debt.md #19. The installer
+#   will report "no package for target" rather than guessing.
+#
+# Notes:
+# - The "minimal" build is an official Oracle distribution containing
+#   bin/mysqld and the clients; layout verified from the archive
+#   (mysql-8.4.9-linux-glibc2.17-x86_64-minimal/…).
+
+id = "mysql"
+display_name = "MySQL"
+category = "database"
+homepage = "https://dev.mysql.com/"
+
+[[versions]]
+version = "8.4.9"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.9-linux-glibc2.17-x86_64-minimal.tar.xz"
+sha256 = "1e9f341e36d4fcdbb3e4d7d3dae6d6b2a42ebe8333e8f276c25e25564ce565c1"
+archive = "tar-xz"
+strip_components = 1
+binaries = ["bin/mysqld", "bin/mysql", "bin/mysqld_safe"]

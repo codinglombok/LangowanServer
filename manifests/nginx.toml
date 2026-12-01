@@ -1,0 +1,40 @@
+# Nginx (id: nginx)
+#
+# Official project page: https://nginx.org/ (nginx/F5; 2-clause BSD license).
+#
+# Checksum provenance (per package):
+# - Both checksums were COMPUTED from the official downloads cited below.
+#   nginx.org publishes PGP signatures (.asc) but no plain sha256 sidecar
+#   files; the PGP signatures remain the authoritative verification upstream
+#   offers. The computed values were taken on 2026-11-29 from exactly these
+#   URLs (HTTP 200, sizes 1,333,387 and 2,775,867 bytes).
+#
+# Notes:
+# - The Linux package is a *source* distribution (package_kind = "source"):
+#   nginx ships no official generic Linux binary tarball. Building it is
+#   planned work (docs/tech_debt.md #19).
+# - Windows zip layout verified: nginx-1.30.8/nginx.exe at the top level.
+
+id = "nginx"
+display_name = "Nginx"
+category = "web-server"
+homepage = "https://nginx.org/"
+
+[[versions]]
+version = "1.30.8"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://nginx.org/download/nginx-1.30.8.tar.gz"
+sha256 = "f867314ada32e717b949930859656c48a72dc6657aec598db58af2f98a40e1c1"
+archive = "tar-gz"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "windows-x64"
+url = "https://nginx.org/download/nginx-1.30.8.zip"
+sha256 = "ccd0c03ff665d4534e6595e455624ededc9eeb11a81a6a128920fcc928be1151"
+archive = "zip"
+strip_components = 1
+binaries = ["nginx.exe"]

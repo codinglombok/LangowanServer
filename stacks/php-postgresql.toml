@@ -1,0 +1,19 @@
+# PHP + PostgreSQL.
+# Note (honest scope): the PostgreSQL manifest pins official source tarballs
+# only (official-sources-only rule); on platforms without an official binary
+# the install step reports the gap instead of substituting a third-party
+# build (docs/tech_debt.md #19).
+
+id = "php-postgresql"
+display_name = "PHP + PostgreSQL"
+description = "PHP with the PostgreSQL database server"
+
+[[runtimes]]
+runtime = "php"
+role = "php-runtime"
+variant = "nts"
+php_extensions = ["pdo_pgsql"]
+
+[[runtimes]]
+runtime = "postgresql"
+role = "database"

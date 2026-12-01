@@ -87,3 +87,10 @@ about-back = Назад к дашборду
 
 tray-show = Показать LangowanServer
 tray-quit = Выход
+
+# M2: service activity + deferred runtimes (postgresql/mongodb land in M5)
+events-title = Активность служб
+events-empty = Действия со службами пока не записаны.
+card-deferred-hint = Управление службой для {$runtime} запланировано на этап M5 — см. docs/tech_debt.md (#21).
+msg-runtime-deferred = {$id} использует среду {$runtime}, управление службой которой запланировано на этап M5 (tech_debt #21).
+msg-not-installed = {$id} ещё не установлен как служба ОС — выполните команду CLI: langowanserver service install {$id}.

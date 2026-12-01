@@ -38,7 +38,52 @@ Acceptance criteria (all verified — see `logs/` M0 session log):
   webkit2gtk system libs there); every Tauri API used was verified against
   docs.rs 2.12.7 signatures.
 
-## M1 — Config editing + manifest format v1 (planned)
+## M1 — Runtime downloader + stack presets (shipped 2026-11-29)
+
+Scope delivered (prompt pack `M1-v1`, which re-ordered the plan below —
+see the note under the next section): `crates/downloader` implemented
+(async resumable fetch with size cap and mirror failover, SHA-256 verify
+before extract, zip-slip-safe zip/tar.gz/tar.xz extraction with the crafted
+malicious archives committed under `testdata/`, atomic install with
+provenance records, progress events for GUI and CLI); eight runtime
+manifests (apache, nginx, mysql, mariadb, postgresql, mongodb, php with
+thread-safety + arch variants, sqlite embedded + cli-tools) with pinned
+versions and official-source SHA-256 checksums; five stack presets
+(LAMP, LEMP, PHP + SQLite, PHP + PostgreSQL, MEAN-ish) in `stacks/*.toml`
+with a validating loader in `core::preset`; a rotation-aware log-tail API
+plus per-service log files and the `langowanserver logs <svc>` CLI command
+(and `install` / `presets` commands); honest errors for unsupported
+runtimes, unknown versions/variants/targets, unsupported archive kinds and
+already-installed runtimes.
+
+Acceptance criteria (all verified — see `logs/` M1 session log):
+
+- [x] `cargo test --workspace` green (89 tests: core 43, services 18,
+      downloader lib 8 + integration 15, cli 3 + M1 integration 5 … exact
+      counts in the session log)
+- [x] checksum verify: valid installs, corrupted content rejected before
+      extraction, truncated files rejected — nothing half-installed
+- [x] zip-slip rejection with `testdata/zip-slip-evil.zip` and
+      `testdata/tarslip-evil.tar.gz` (traversal, absolute path, symlink)
+- [x] resume-after-interrupt: the client provably sends
+      `Range: bytes=<part-len>` and completes the install
+- [x] all eight manifests + five presets validate in-repo (registry +
+      preset loader, covered by `real_manifests_and_presets_validate`)
+- [x] CLI end-to-end install against a local server lands
+      `<root>/<runtime>/<version>/` with `provenance.json`; second install
+      refuses (already installed); unknown runtime lists supported ones
+- Note: the milestone pack was executed in a sandbox without webkit2gtk
+  (as in M0): `crates/app` compiles in CI only; the GUI install tab stays
+  disabled (tech_debt #20).
+
+## M1 — Config editing + manifest format v1 (planned — scope moved)
+
+> Note (2026-11-29): the M1 prompt pack (`M1-v1`) delivered the *downloader*
+> scope above (originally planned as M2) plus manifests and presets. The
+> config-editor scope listed here was **not** part of the executed M1 and
+> moves to the next milestone (tech_debt #11, owner M2); the manifest-format
+> part of this section shipped with M1 above. The shipped state is
+> authoritative.
 
 - `crates/config`: transactional editors for `httpd.conf`, `nginx.conf`,
   `php.ini`, `my.cnf` (temp file + rename + timestamped backup; validated
@@ -46,6 +91,7 @@ Acceptance criteria (all verified — see `logs/` M0 session log):
 - Manifest format v1 in `manifests/`: apache, nginx, mysql, mariadb,
   postgresql, mongodb, php, sqlite with real upstream URLs and SHA-256
   checksums, validated in CI against `langowanserver-core::catalog`.
+  *(shipped 2026-11-29 with the downloader milestone — see above)*
 - CLI: `restart` subcommand, `--json` output flag for status. Closes
   tech_debt #2.
 - Spike: Windows SCM / launchd / systemd detection (read-only) behind
@@ -54,20 +100,55 @@ Acceptance criteria (all verified — see `logs/` M0 session log):
 Acceptance: all eight manifests validate in CI; a config edit test proves
 backup + rollback; CLI restart integration-tested with a sleep service.
 
-## M2 — Downloader + install panel (planned)
+## M2 — Real service control per OS (shipped 2026-11-29)
 
-- `crates/downloader`: fetch with redirect + size limits, SHA-256 verify
-  **before** extract, extraction for tar.gz/tar.xz/tar.bz2/zip with
-  `strip_components`, provenance records. Closes tech_debt #10.
-- Desktop install panel tab enabled: install/remove/side-by-side runtime
-  versions into the app data dir.
-- Native service controllers M1 spike graduates to implementation where
-  feasible (tech_debt #1).
-- PID-reuse protection and improved port probing (tech_debt #3, #4).
+> Note (2026-11-29): the M2 prompt pack (`M2-v1`, "real service control per
+> OS") re-ordered the plan again. The downloader part of the old M2 section
+> had already shipped with M1; what M2 actually delivered is the service
+> control below. The GUI install panel (tech_debt #20) and PID-reuse
+> protection (tech_debt #3) were **not** part of the pack and stay open
+> (owner M3); the deferred tar.bz2/streaming-xz work is tech_debt #18. The
+> shipped state is authoritative.
 
-Acceptance: in CI, download+verify+extract at least PHP and MySQL packages
-per OS; a corrupted download is rejected with an explicit checksum error;
-side-by-side versions installable without conflict.
+Scope delivered (prompt pack `M2-v1`): `crates/services/src/native/` behind
+the existing `ServiceController` trait plus a new `NativeServiceLifecycle`
+(`install`/`uninstall`/`is_installed`) — Windows SCM services
+(`langowanserver-<id>`) installed/removed via `sc.exe` with per-action UAC
+elevation, state mapped from `sc query`, last-resort `taskkill /PID <pid> /T`
+tree kill; macOS launchd user agents under `~/Library/LaunchAgents` (user
+services only, system daemons documented out of scope in ADR-0006); Linux
+systemd user units with automatic plain-process fallback when systemd is
+absent (containers, WSL1; `LANGOWANSERVER_FORCE_PLAIN=1` escape hatch);
+port-conflict detection reporting the owning pid + process name with a
+"next free port" suggestion (Linux `/proc/net` parsing incl. IPv6, macOS
+`lsof`, Windows `netstat -ano`); graceful stop SIGTERM → configurable wait →
+SIGKILL per backend; every service action appended to an in-app ring buffer
+mirrored to `<run_dir>/service-events.jsonl`, shown in the dashboard activity
+panel and `langowanserver logs --events`; PostgreSQL/MongoDB control
+explicitly deferred to M5 (tech_debt #21) with disabled dashboard cards.
+
+Acceptance criteria (see `logs/` M2 session log):
+
+- [x] `cargo test --workspace` green (140 tests, was 94 — new: native
+      parsers/builders per OS, port-probe fixtures + live self-detection,
+      event ring/rotation, M2 CLI integration: fallback lifecycle, event
+      log, runtime deferral, port-owner reporting)
+- [x] `cargo clippy --workspace --all-targets -- -D warnings` clean (app
+      excluded in the sandbox — no webkit2gtk; compiles in CI, same as
+      M0/M1)
+- [x] cross-target `cargo check` of core/services passes for
+      `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` (the Windows-only
+      SCM ops caught and fixed two type errors this way); cli/downloader
+      cross-check deferred to CI (rustls→ring needs MSVC/Apple C toolchains
+      — same limitation as M1, documented)
+- [x] CI guards green locally: fmt, audit-trail, i18n (five new keys in all
+      twelve locales), tech-debt references
+- [x] Linux live behavior proven in CI-style runs: native fallback
+      lifecycle end-to-end through the real binary, event log contents,
+      port owner = own pid, privileged port reported `permission-denied`
+- [x] Windows/macOS native paths: unit-tested builders/parsers + manual
+      test checklists published in `docs/service-control.md` (honesty
+      clause of the prompt)
 
 ## M3 — Real web stack control + tray + GUI tests (planned)
 

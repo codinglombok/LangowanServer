@@ -86,3 +86,10 @@ about-back = Kembali ke dasbor
 
 tray-show = Tampilkan LangowanServer
 tray-quit = Keluar
+
+# M2: service activity + deferred runtimes (postgresql/mongodb land in M5)
+events-title = Aktivitas layanan
+events-empty = Belum ada aksi layanan yang tercatat.
+card-deferred-hint = Kontrol layanan untuk {$runtime} direncanakan untuk mileston M5 — lihat docs/tech_debt.md (#21).
+msg-runtime-deferred = {$id} menggunakan runtime {$runtime}, yang kontrol layanannya direncanakan untuk mileston M5 (tech_debt #21).
+msg-not-installed = {$id} belum terpasang sebagai layanan OS — jalankan perintah CLI: langowanserver service install {$id}.

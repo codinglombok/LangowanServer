@@ -33,3 +33,31 @@ start = ["sleep", "3600"]
 display_name = "Example disabled entry"
 kind = "php-runtime"
 enabled = false
+
+# --- M2: native OS service management ---------------------------------------
+#
+# Uncomment and adapt to register a service with the OS instead of running a
+# detached process (docs/service-control.md has the full guide):
+#
+#   * Windows: `langowanserver service install apache` runs `sc.exe create`
+#     behind a UAC prompt; binPath comes from `start` below. Apache needs
+#     its service-mode flags (-k runservice -n <name>); mysqld works as-is.
+#   * macOS: writes a LaunchAgent plist under ~/Library/LaunchAgents
+#     (user services only; no system daemons in v0.x — ADR-0006).
+#   * Linux: writes a systemd user unit under ~/.config/systemd/user/.
+#     Without systemd (containers, WSL1) start/stop fall back to plain
+#     mode automatically; `service install` then refuses honestly.
+#
+# [service.apache]
+# display_name = "Apache HTTP Server"
+# kind = "web-server"
+# enabled = false
+# runtime = "apache"
+# management = "native"
+#
+# [service.apache.process]
+# start = ["/usr/sbin/apache2", "-DFOREGROUND"]
+#
+# PostgreSQL/MongoDB service control is deferred to M5 (tech_debt #21): add
+# `runtime = "postgresql"` / `"mongodb"` and the native controller will
+# refuse them explicitly while the dashboard shows the card disabled.

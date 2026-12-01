@@ -1,0 +1,24 @@
+# LAMP — Apache + MySQL + PHP (the classic web stack).
+#
+# Presets are recipes, not runnable stacks: the install panel / future
+# "new stack from preset" flow turns this file into a langowanserver.toml
+# with real service entries once the runtimes are installed. Data only —
+# no binaries, no URLs (those live in manifests/*.toml).
+
+id = "lamp"
+display_name = "LAMP"
+description = "Apache HTTP Server + MySQL + PHP — the classic Linux web stack"
+
+[[runtimes]]
+runtime = "apache"
+role = "web-server"
+
+[[runtimes]]
+runtime = "mysql"
+role = "database"
+
+[[runtimes]]
+runtime = "php"
+role = "php-runtime"
+variant = "ts"
+php_extensions = []

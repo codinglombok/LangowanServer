@@ -1,0 +1,20 @@
+# PHP + SQLite — the zero-administration stack.
+# SQLite has no service process (embedded database); the preset installs the
+# `cli-tools` variant (sqlite3 shell) alongside PHP. Projects that embed
+# SQLite in PHP use PDO/pdo_sqlite; the `embedded` amalgamation variant is
+# installable separately for C-level embedding.
+
+id = "php-sqlite"
+display_name = "PHP + SQLite"
+description = "PHP with the embedded SQLite database and its CLI shell"
+
+[[runtimes]]
+runtime = "php"
+role = "php-runtime"
+variant = "nts"
+php_extensions = ["pdo_sqlite"]
+
+[[runtimes]]
+runtime = "sqlite"
+role = "database"
+variant = "cli-tools"

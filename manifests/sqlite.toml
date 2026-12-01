@@ -1,0 +1,124 @@
+# SQLite (id: sqlite)
+#
+# Official project page: https://www.sqlite.org/download.html (public domain).
+# SQLite has NO service process: LangowanServer treats it as an embedded
+# database + CLI tools ("cli-tools" variant = sqlite3 shell and companions;
+# "embedded" variant = the amalgamation C source you compile into your
+# program). That is why no `binaries` server entries and no service are
+# declared for it.
+#
+# Checksum provenance (per package):
+# - sqlite.org publishes SHA3-256 hashes on the download page, not SHA-256,
+#   so each SHA-256 below was computed from the official download at the URL
+#   shown on 2026-11-29. The download page remains the authoritative hash
+#   source (SHA3-256) for cross-checking.
+# - The amalgamation is platform-independent C source, so it is pinned once
+#   per supported target with the same URL and checksum.
+#
+# Notes:
+# - cli-tools zip layout verified: sqlite3 (or sqlite3.exe) at the archive
+#   top level.
+# - Amalgamation zip layout verified: sqlite-amalgamation-3540100/… (strip 1).
+
+id = "sqlite"
+display_name = "SQLite"
+category = "database"
+homepage = "https://www.sqlite.org/"
+
+[[versions]]
+version = "3.54.1"
+
+# --- cli-tools: the sqlite3 shell + sqldiff/sqlite3_analyzer/sqlite3_rsync ---
+
+[[versions.packages]]
+target = "linux-x64"
+variant = "cli-tools"
+url = "https://www.sqlite.org/2026/sqlite-tools-linux-x64-3540100.zip"
+sha256 = "a21062b333c7d66d7d8c42054c0fab1c1899729185289ad14bd4f25f9f576d14"
+archive = "zip"
+strip_components = 0
+binaries = ["sqlite3"]
+
+[[versions.packages]]
+target = "windows-x64"
+variant = "cli-tools"
+url = "https://www.sqlite.org/2026/sqlite-tools-win-x64-3540100.zip"
+sha256 = "fb20997ade5583a5fbf1e36db7bc3c82c9416b3f314f16961e1572aa4e49487d"
+archive = "zip"
+strip_components = 0
+binaries = ["sqlite3.exe"]
+
+[[versions.packages]]
+target = "mac-os-x64"
+variant = "cli-tools"
+url = "https://www.sqlite.org/2026/sqlite-tools-osx-x64-3540100.zip"
+sha256 = "57f9bee875e82ff97541704f49b2def7ebd9d3f831b377f706b5fb41e339976f"
+archive = "zip"
+strip_components = 0
+binaries = ["sqlite3"]
+
+[[versions.packages]]
+target = "mac-os-arm64"
+variant = "cli-tools"
+url = "https://www.sqlite.org/2026/sqlite-tools-osx-arm64-3540100.zip"
+sha256 = "f5ba6f9c08bcb3b7220dea07238cd3de88b936cf5b956d7fe458bf2ff0782db6"
+archive = "zip"
+strip_components = 0
+binaries = ["sqlite3"]
+
+# --- embedded: the amalgamation (sqlite3.c/sqlite3.h), same artifact on all
+# --- supported targets.
+
+[[versions.packages]]
+target = "linux-x64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "linux-arm64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "windows-x64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "windows-arm64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "mac-os-x64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "mac-os-arm64"
+variant = "embedded"
+url = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+sha256 = "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9"
+archive = "zip"
+strip_components = 1
+package_kind = "source"

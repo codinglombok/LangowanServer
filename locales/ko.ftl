@@ -86,3 +86,10 @@ about-back = 대시보드로 돌아가기
 
 tray-show = LangowanServer 표시
 tray-quit = 종료
+
+# M2: service activity + deferred runtimes (postgresql/mongodb land in M5)
+events-title = 서비스 활동
+events-empty = 아직 기록된 서비스 작업이 없습니다.
+card-deferred-hint = {$runtime}의 서비스 제어는 마일스톤 M5에서 계획되어 있습니다 — docs/tech_debt.md(#21)를 참조하세요.
+msg-runtime-deferred = {$id}는 런타임 {$runtime}을(를) 사용하며, 해당 서비스 제어는 마일스톤 M5에서 계획되어 있습니다(tech_debt #21).
+msg-not-installed = {$id}이(가) 아직 OS 서비스로 설치되지 않았습니다 — CLI 명령을 실행하세요: langowanserver service install {$id}.

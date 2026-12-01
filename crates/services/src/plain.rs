@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use langowanserver_core::service::{ServiceState, ServiceState::*};
 use langowanserver_core::stack::{ProcessSpec, Service};
 
+use crate::events::{EventLog, ServiceEvent};
 use crate::platform::{force_terminate, pid_alive, terminate_graceful};
 use crate::{Result, ServiceController, ServicesError};
 
@@ -30,6 +31,9 @@ pub struct PlainProcessController {
     /// graceful signal is ignored. Cross-invocation processes are tracked
     /// through the pid file instead.
     children: Mutex<HashMap<u32, Child>>,
+    /// Optional service-action log (M2 ring buffer + JSONL). Recording is
+    /// best-effort and never influences control flow.
+    events: Option<Arc<EventLog>>,
 }
 
 impl PlainProcessController {
@@ -38,6 +42,33 @@ impl PlainProcessController {
         Self {
             run_dir: run_dir.into(),
             children: Mutex::new(HashMap::new()),
+            events: None,
+        }
+    }
+
+    /// Create a controller that records every start/stop into `events`
+    /// (in-app ring buffer + JSONL, shown by the GUI and `logs --events`).
+    pub fn with_event_log(run_dir: impl Into<PathBuf>, events: Arc<EventLog>) -> Self {
+        Self {
+            run_dir: run_dir.into(),
+            children: Mutex::new(HashMap::new()),
+            events: Some(events),
+        }
+    }
+
+    fn record(&self, service: &Service, action: &str, outcome: &Result<ServiceState>) {
+        if let Some(log) = &self.events {
+            let (state, detail) = match outcome {
+                Ok(value) => ("ok", format!("{value:?}")),
+                Err(err) => ("error", err.to_string()),
+            };
+            log.record(ServiceEvent::now(
+                service.id.clone(),
+                action,
+                "plain",
+                state,
+                detail,
+            ));
         }
     }
 
@@ -52,6 +83,12 @@ impl PlainProcessController {
             return self.read_pid(service);
         }
         Ok(None)
+    }
+
+    /// The log file `service` writes its stdout/stderr into
+    /// (`<run_dir>/<svc>.log`, appended across starts; decision D-017).
+    pub fn log_file(&self, service: &Service) -> PathBuf {
+        self.run_dir.join(format!("{}.log", service.id))
     }
 
     fn lock_children(&self) -> Result<std::sync::MutexGuard<'_, HashMap<u32, Child>>> {
@@ -167,6 +204,20 @@ impl ServiceController for PlainProcessController {
     }
 
     fn start(&self, service: &Service) -> Result<ServiceState> {
+        let result = self.start_inner(service);
+        self.record(service, "start", &result);
+        result
+    }
+
+    fn stop(&self, service: &Service, timeout: Duration) -> Result<ServiceState> {
+        let result = self.stop_inner(service, timeout);
+        self.record(service, "stop", &result);
+        result
+    }
+}
+
+impl PlainProcessController {
+    fn start_inner(&self, service: &Service) -> Result<ServiceState> {
         let spec = service
             .process
             .as_ref()
@@ -179,7 +230,7 @@ impl ServiceController for PlainProcessController {
             });
         }
         self.reap_children();
-        let child = spawn_detached(spec)?;
+        let child = spawn_detached(spec, &self.log_file(service))?;
         let pid = child.id();
         if let Ok(mut children) = self.lock_children() {
             children.insert(pid, child);
@@ -188,7 +239,7 @@ impl ServiceController for PlainProcessController {
         Ok(Running)
     }
 
-    fn stop(&self, service: &Service, timeout: Duration) -> Result<ServiceState> {
+    fn stop_inner(&self, service: &Service, timeout: Duration) -> Result<ServiceState> {
         let pid = match self.read_pid(service)? {
             Some(pid) => pid,
             None => {
@@ -267,14 +318,38 @@ fn wait_until_dead(
 }
 
 /// Spawn `spec` detached from our lifetime: its own process group (Unix) or
-/// its own detached console (Windows), no inherited stdio.
-fn spawn_detached(spec: &ProcessSpec) -> Result<Child> {
+/// its own detached console (Windows), stdin closed, stdout/stderr appended
+/// to `log_path` (decision D-017 — `langowanserver logs <svc>` tails this
+/// file). If the log file cannot be created the spawn is an explicit error:
+/// output silently vanishing is worse than a failed start.
+fn spawn_detached(spec: &ProcessSpec, log_path: &Path) -> Result<Child> {
     let Some(program) = spec.start.first() else {
         return Err(ServicesError::EmptyCommand);
     };
     if program.trim().is_empty() {
         return Err(ServicesError::EmptyCommand);
     }
+    if let Some(parent) = log_path.parent() {
+        fs::create_dir_all(parent).map_err(|source| ServicesError::RunDirIo {
+            path: parent.display().to_string(),
+            source,
+        })?;
+    }
+    let log_file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+        .map_err(|source| ServicesError::RunDirIo {
+            path: log_path.display().to_string(),
+            source,
+        })?;
+    let log_file_stderr = log_file
+        .try_clone()
+        .map_err(|source| ServicesError::RunDirIo {
+            path: log_path.display().to_string(),
+            source,
+        })?;
+
     let mut command = Command::new(program);
     command.args(&spec.start[1..]);
     if let Some(dir) = &spec.working_dir {
@@ -285,8 +360,8 @@ fn spawn_detached(spec: &ProcessSpec) -> Result<Child> {
     }
     command
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::from(log_file))
+        .stderr(Stdio::from(log_file_stderr));
 
     #[cfg(unix)]
     {
@@ -330,6 +405,8 @@ mod tests {
                 env: BTreeMap::new(),
                 pid_file: None,
             }),
+            management: None,
+            runtime: None,
         }
     }
 
@@ -341,6 +418,8 @@ mod tests {
             enabled: true,
             ports: vec![],
             process: None,
+            management: None,
+            runtime: None,
         }
     }
 
@@ -547,6 +626,115 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         assert_eq!(controller.state(&service).unwrap(), Crashed);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn start_redirects_output_to_the_service_log() {
+        if !have("sh") {
+            eprintln!("skipping: `sh` not present");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let controller = PlainProcessController::new(dir.path());
+        let service = svc("logger", &["sh", "-c", "echo log-line-from-child"]);
+        controller.start(&service).unwrap();
+        let log_path = controller.log_file(&service);
+        // The parent pre-creates the file (empty); poll until the child's
+        // output actually lands.
+        let mut found = false;
+        for _ in 0..40 {
+            if fs::read_to_string(&log_path)
+                .map(|text| text.contains("log-line-from-child"))
+                .unwrap_or(false)
+            {
+                found = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(found, "service log file never received the child's output");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn logtail_follows_the_service_log_across_rotation() {
+        if !have("sh") {
+            eprintln!("skipping: `sh` not present");
+            return;
+        }
+        use crate::logtail::tail_with;
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let controller = PlainProcessController::new(dir.path());
+        let service = svc("rotator", &["sh", "-c", "echo from-service; sleep 30"]);
+        controller.start(&service).unwrap();
+        let log_path = controller.log_file(&service);
+        // Wait for the child's output to land.
+        let mut started = false;
+        for _ in 0..40 {
+            if log_path.exists()
+                && fs::read_to_string(&log_path)
+                    .map(|t| t.contains("from-service"))
+                    .unwrap_or(false)
+            {
+                started = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(started, "log never received the child's output");
+
+        // Simulate an external rotation, then follow into the new file.
+        controller.stop(&service, Duration::from_secs(5)).unwrap();
+        fs::rename(&log_path, dir.path().join("rotator.log.1")).unwrap();
+        fs::write(&log_path, "after-rotation\n").unwrap();
+        let mut tailer = tail_with(&log_path, true, Duration::from_millis(20));
+        tailer.follow_deadline = Some(Instant::now() + Duration::from_secs(5));
+        let mut lines: Vec<String> = Vec::new();
+        for item in tailer {
+            lines.push(item.unwrap());
+        }
+        assert!(lines.contains(&"after-rotation".to_string()), "{lines:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn event_log_receives_start_and_stop_outcomes() {
+        if !have("sleep") {
+            eprintln!("skipping: `sleep` not present");
+            return;
+        }
+        use crate::events::EventLog;
+        use std::sync::Arc;
+
+        let dir = tempfile::tempdir().unwrap();
+        let log = Arc::new(EventLog::new(dir.path().join("service-events.jsonl")));
+        let controller = PlainProcessController::with_event_log(dir.path(), Arc::clone(&log));
+        let service = svc("evented", &["sleep", "60"]);
+
+        controller.start(&service).unwrap();
+        controller.stop(&service, Duration::from_secs(10)).unwrap();
+
+        let ring = log.ring_snapshot();
+        assert_eq!(ring.len(), 2, "{ring:?}");
+        assert_eq!(ring[0].action, "start");
+        assert_eq!(ring[0].backend, "plain");
+        assert_eq!(ring[0].outcome, "ok");
+        assert!(ring[0].detail.contains("Running"), "{}", ring[0].detail);
+        assert_eq!(ring[1].action, "stop");
+        assert_eq!(ring[1].outcome, "ok");
+
+        // failures are recorded too
+        assert!(matches!(
+            controller.stop(&service, Duration::from_secs(1)),
+            Err(ServicesError::NotRunning { .. })
+        ));
+        let ring = log.ring_snapshot();
+        assert_eq!(ring.len(), 3);
+        assert_eq!(ring[2].outcome, "error");
+        assert!(ring[2].detail.contains("not running"));
     }
 
     #[cfg(windows)]

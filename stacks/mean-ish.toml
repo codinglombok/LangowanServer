@@ -1,0 +1,22 @@
+# MEAN-ish — Nginx + MongoDB + PHP with the mongodb extension.
+# "M" is MongoDB, "E" is (nginx) Express-ish, "A" is anything, "N" is Nginx.
+# The PHP mongodb extension is recorded as preset intent; installing PHP
+# extensions is planned work (docs/tech_debt.md #19).
+
+id = "mean-ish"
+display_name = "MEAN-ish (Nginx + MongoDB + PHP)"
+description = "Nginx + MongoDB + PHP with the mongodb extension (MEAN-flavoured, PHP-based)"
+
+[[runtimes]]
+runtime = "nginx"
+role = "web-server"
+
+[[runtimes]]
+runtime = "mongodb"
+role = "database"
+
+[[runtimes]]
+runtime = "php"
+role = "php-runtime"
+variant = "nts"
+php_extensions = ["mongodb"]

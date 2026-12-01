@@ -36,6 +36,13 @@ pub enum CoreError {
     #[error("service `{id}` display_name must not be empty")]
     InvalidDisplayName { id: String },
 
+    #[error("service `{id}` has an invalid runtime id `{runtime}`: must match {pattern}")]
+    InvalidRuntimeId {
+        id: String,
+        runtime: String,
+        pattern: &'static str,
+    },
+
     #[error("invalid project name `{name}`: must not be empty")]
     InvalidProjectName { name: String },
 

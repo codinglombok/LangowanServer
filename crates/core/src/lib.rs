@@ -12,6 +12,8 @@
 //! * [`catalog`] — data-driven runtime manifests (see ADR-0002): a runtime such
 //!   as MySQL 8.4 is a TOML manifest with per-platform download URLs and
 //!   SHA-256 checksums, never a vendored binary.
+//! * [`preset`] — named stack recipes (`stacks/*.toml`, e.g. LAMP) that
+//!   combine runtime ids, roles and optional pins into a reusable preset.
 //! * [`project`] — per-project data including per-project version pinning.
 //! * [`i18n`] — Fluent-based localization (ADR-0004). All desktop UI strings
 //!   come from the workspace `locales/*.ftl` files through this module; there
@@ -24,6 +26,7 @@ pub mod catalog;
 pub mod error;
 pub mod i18n;
 pub mod ids;
+pub mod preset;
 pub mod project;
 pub mod service;
 pub mod stack;

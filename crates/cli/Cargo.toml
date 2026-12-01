@@ -1,6 +1,6 @@
 [package]
 name = "langowanserver-cli"
-description = "Headless LangowanServer CLI (`langowanserver`, alias `lsrv`): status / start / stop driven by a local stack TOML file."
+description = "Headless LangowanServer CLI (`langowanserver`, alias `lsrv`): status / start / stop / logs / install / presets, driven by local TOML data."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,10 +10,14 @@ license.workspace = true
 anyhow = { workspace = true }
 clap = { workspace = true }
 langowanserver-core = { workspace = true }
+langowanserver-downloader = { workspace = true }
 langowanserver-services = { workspace = true }
+tokio = { version = "1", features = ["rt", "time", "net"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+sha2 = "0.10"
+hex = "0.4"
 
 [[bin]]
 name = "langowanserver"

@@ -1,0 +1,81 @@
+# PHP (id: php)
+#
+# Official project page: https://www.php.net/ (PHP License v3.01). No
+# redistribution — fetched at install time and verified (ADR-0002).
+#
+# Packages in this manifest cover the M1 milestone requirement "PHP with
+# thread-safety + arch variants":
+#   * thread safety: `ts` (thread-safe, required for mod_php on Windows) and
+#     `nts` (non-thread-safe, for CLI/FastCGI) — on windows.php.net the TS
+#     build carries NO marker, the NTS build is named `-nts-`; the TS URLs
+#     below therefore point at the unmarked files. This was verified by
+#     downloading: the `-ts-` filenames do not exist (0 bytes via redirect).
+#   * arch: x64 and x86 Windows builds are both pinned (windows-x86 is a
+#     download-target only — see decision D-016; it is not a CI/packaging
+#     promise).
+#
+# Checksum provenance (per package):
+# - linux-x64: sha256 published by php.net in the official releases JSON
+#   https://www.php.net/releases/index.php?json&version=8.5 (php-8.5.13,
+#   tar.gz, 2026-11-19 security release; fetched 2026-11-29).
+# - Windows packages: windows.php.net publishes no .sha256 sidecars
+#   (verified: HTTP 404 after redirect), so each checksum was computed from
+#   the official download at the URL below on 2026-11-29.
+#
+# Notes:
+# - The Linux package is a *source* distribution (php.net ships no official
+#   Linux binaries); a build step is planned work (docs/tech_debt.md #19).
+# - Windows zip layout verified: php.exe at the archive top level
+#   (strip_components = 0).
+
+id = "php"
+display_name = "PHP"
+category = "php-runtime"
+homepage = "https://www.php.net/"
+
+[[versions]]
+version = "8.5.13"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://www.php.net/distributions/php-8.5.13.tar.gz"
+sha256 = "3aeb20a7e667e197929747f76047409196f91f0172357439319cba344df8b3e1"
+archive = "tar-gz"
+strip_components = 1
+package_kind = "source"
+
+[[versions.packages]]
+target = "windows-x64"
+variant = "nts"
+url = "https://windows.php.net/downloads/releases/php-8.5.13-nts-Win32-vs17-x64.zip"
+sha256 = "4ae6c72bc0ca4f6b8f3e9b107874bae0135699f3aabe6c26a1f6103d040eea97"
+archive = "zip"
+strip_components = 0
+binaries = ["php.exe"]
+
+[[versions.packages]]
+target = "windows-x64"
+variant = "ts"
+url = "https://windows.php.net/downloads/releases/php-8.5.13-Win32-vs17-x64.zip"
+sha256 = "792fe1553895ee98f9bc3c9d50c539910f7d0066676a6523207ca91429d4d475"
+archive = "zip"
+strip_components = 0
+binaries = ["php.exe"]
+
+[[versions.packages]]
+target = "windows-x86"
+variant = "nts"
+url = "https://windows.php.net/downloads/releases/php-8.5.13-nts-Win32-vs17-x86.zip"
+sha256 = "3db0d8ec1618b06b20470c438e009836614cb35533d92b6cec048fcdaddc7a0a"
+archive = "zip"
+strip_components = 0
+binaries = ["php.exe"]
+
+[[versions.packages]]
+target = "windows-x86"
+variant = "ts"
+url = "https://windows.php.net/downloads/releases/php-8.5.13-Win32-vs17-x86.zip"
+sha256 = "8d3adfc7411c7b1b8a6d283e0f456e01a70151665ee81c03178c1285efce62c2"
+archive = "zip"
+strip_components = 0
+binaries = ["php.exe"]

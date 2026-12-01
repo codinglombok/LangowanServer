@@ -1,0 +1,42 @@
+# MongoDB Community Server (id: mongodb)
+#
+# Official project page: https://www.mongodb.com/try/download/community
+# (MongoDB Inc.; SSPL v1.0 — NO redistribution allowed, which is exactly why
+# LangowanServer only downloads from official MongoDB infrastructure and
+# never mirrors or vendors the artifacts).
+#
+# Checksum provenance (per package):
+# - Both sha256 values were copied from MongoDB's official version feed
+#   https://downloads.mongodb.org/current.json (version 9.0.8, marked
+#   current, fetched 2026-11-29). That feed is the checksum source the
+#   official download center itself uses.
+#
+# Notes:
+# - linux-x64 targets the ubuntu2404 community build (the most widely used
+#   baseline; verified against current.json, sha256 official).
+# - windows-x64 zip layout verified from the archive's central directory:
+#   mongodb-win32-x86_64-windows-9.0.8/bin/mongod.exe (strip_components = 1).
+
+id = "mongodb"
+display_name = "MongoDB"
+category = "database"
+homepage = "https://www.mongodb.com/"
+
+[[versions]]
+version = "9.0.8"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2404-9.0.8.tgz"
+sha256 = "834da9b0eb7cd5dcd95f69a56f3a249505307e12026f7b0951d5e502dde4b26a"
+archive = "tar-gz"
+strip_components = 1
+binaries = ["bin/mongod"]
+
+[[versions.packages]]
+target = "windows-x64"
+url = "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.8.zip"
+sha256 = "ee18c81847efebd869564e8ec42ca37b0cac7fe353c321969c5db16c3b7e4e8e"
+archive = "zip"
+strip_components = 1
+binaries = ["bin/mongod.exe"]

@@ -1,23 +1,33 @@
 //! OS-level service control for LangowanServer.
 //!
-//! M0 ships the [`ServiceController`] trait and one implementation,
-//! [`plain::PlainProcessController`], which starts/stops arbitrary programs
-//! from the stack file as detached processes and tracks them with pid files.
-//! Native integrations — Windows SCM services, launchd, systemd — are planned
-//! for later milestones behind the same trait (tech_debt #1,
-//! `docs/tech_debt.md`), so nothing in this trait exposes plain-process
-//! details.
+//! M0 shipped the [`ServiceController`] trait and [`plain::PlainProcessController`]
+//! (detached processes tracked with pid files). M2 adds **real per-OS service
+//! control** behind the same trait ([`native::NativeServiceController`]):
+//! Windows SCM services (installed/removed via `sc.exe` with per-action UAC
+//! elevation), macOS launchd user agents (`~/Library/LaunchAgents`), and
+//! Linux systemd user units (`~/.config/systemd/user`) with an automatic
+//! plain-process fallback when systemd is absent (containers, WSL1).
+//! PostgreSQL/MongoDB service control is deferred to M5 (tech_debt #21) and
+//! refused explicitly.
+//!
+//! Supporting pieces:
+//!
+//! * [`portprobe`] — port conflict detection that reports the owning PID
+//!   (Linux `/proc/net`, macOS `lsof`, Windows `netstat -ano`) and suggests
+//!   the next free port (tech_debt #4).
+//! * [`events`] — the service-action log: an in-app ring buffer mirrored to
+//!   an append-only JSONL file that `langowanserver logs --events` reads.
+//! * Graceful stop stays SIGTERM → bounded wait → SIGKILL with a
+//!   caller-configurable timeout; on Windows the native controller uses
+//!   `taskkill /PID <pid> /T` only as the last resort.
 //!
 //! Design notes:
 //!
 //! * Library crate: errors are [`thiserror`](https://docs.rs/thiserror)
 //!   typed; `anyhow` is used only at boundaries (CLI, app).
-//! * Graceful stop: SIGTERM (Unix) / `taskkill` without `/F` (Windows), then
-//!   a bounded wait, then SIGKILL / `TerminateProcess`, then a short
-//!   post-kill wait. Never unbounded.
-//! * Port probing: [`port_in_use`] binds `127.0.0.1:<port>` on TCP or UDP.
-//!   Limitations (privileged ports, IPv6-only listeners, interface-specific
-//!   binds) are recorded as tech_debt #4.
+//! * Service logs: spawned children write stdout/stderr into
+//!   `<run_dir>/<svc>.log` (decision D-017); [`logtail`] reads and follows
+//!   those files with rotation awareness (M1).
 //! * A pid file alone is an honest-but-fragile contract: PID reuse is not yet
 //!   detected (tech_debt #3). Children spawned by the *current* controller
 //!   instance are reaped through a handle registry, so zombies do not fake
@@ -28,7 +38,11 @@ use std::time::Duration;
 use langowanserver_core::service::{PortProtocol, ServiceState};
 use langowanserver_core::stack::Service;
 
+pub mod events;
+pub mod logtail;
+pub mod native;
 pub mod plain;
+pub mod portprobe;
 
 #[cfg(unix)]
 mod platform_unix;
@@ -42,7 +56,11 @@ pub(crate) mod platform {
     pub use crate::platform_windows::{force_terminate, pid_alive, terminate_graceful};
 }
 
+pub use events::{format_epoch, format_event_line, EventLog, ServiceEvent};
+pub use logtail::{read_recent, tail, tail_with, LogTail};
+pub use native::{NativeServiceController, NativeServiceLifecycle};
 pub use plain::PlainProcessController;
+pub use portprobe::{find_free_port, port_owner, port_usage, PortOwner, PortUsage};
 
 /// Typed error for service-control operations.
 #[derive(Debug, thiserror::Error)]
@@ -94,6 +112,47 @@ pub enum ServicesError {
 
     #[error("service `{id}` survived the graceful stop window and could not be force-killed")]
     ForceKillFailed { id: String },
+
+    #[error(
+        "service `{id}` did not reach the expected state within {timeout_secs}s ({operation})"
+    )]
+    Timeout {
+        id: String,
+        operation: String,
+        timeout_secs: u64,
+    },
+
+    #[error(
+        "service control for runtime `{runtime}` is planned for milestone M5 (tech_debt #21 in docs/tech_debt.md)"
+    )]
+    RuntimeDeferred { runtime: String },
+
+    #[error(
+        "service `{id}` is not installed as a native OS service (run `service install` first)"
+    )]
+    NotInstalled { id: String },
+
+    #[error(
+        "service `{id}` cannot be registered natively here: {reason} — start/stop fall back to plain-process mode"
+    )]
+    NoNativeBackend { id: String, reason: String },
+
+    #[error("external tool `{tool}` failed: {detail}")]
+    ExternalTool { tool: String, detail: String },
+
+    #[error("elevated operation `{operation}` failed (exit {exit_code}): {detail}")]
+    ElevationFailed {
+        operation: String,
+        exit_code: u32,
+        detail: String,
+    },
+
+    #[error("could not write install file `{path}`")]
+    InstallFileIo {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
 
     #[error("internal error: {0}")]
     Internal(String),
@@ -152,18 +211,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tcp_port_probe_handles_free_and_bound() {
-        assert!(!port_in_use(0, PortProtocol::Tcp));
+    fn tcp_port_free_then_bound_then_free() {
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(port_in_use(port, PortProtocol::Tcp));
+        drop(listener);
+        assert!(!port_in_use(port, PortProtocol::Tcp));
     }
 
     #[test]
-    fn udp_port_probe_handles_free_and_bound() {
-        assert!(!port_in_use(0, PortProtocol::Udp));
+    fn udp_port_free_then_bound() {
         let socket = std::net::UdpSocket::bind(("127.0.0.1", 0)).unwrap();
         let port = socket.local_addr().unwrap().port();
         assert!(port_in_use(port, PortProtocol::Udp));
+        drop(socket);
+        assert!(!port_in_use(port, PortProtocol::Udp));
     }
 }

@@ -37,7 +37,13 @@ let demoLocale = "en";
 const demoServices = [
   { id: "demo-web", display_name: "Demo Web (nginx)", kind_key: "kind-web-server", state: "stopped", pid: null, enabled: true, can_control: true, ports: [{ port: 8080, proto_key: "proto-tcp", in_use: false }] },
   { id: "demo-db", display_name: "Demo DB (mysql)", kind_key: "kind-database", state: "stopped", pid: null, enabled: true, can_control: true, ports: [{ port: 3306, proto_key: "proto-tcp", in_use: false }] },
+  { id: "demo-pg", display_name: "Demo DB (postgresql)", kind_key: "kind-database", state: "unknown", pid: null, enabled: true, can_control: false, deferred_runtime: "postgresql", ports: [] },
   { id: "demo-disabled", display_name: "Example disabled entry", kind_key: "kind-tool", state: "stopped", pid: null, enabled: false, can_control: false, ports: [] },
+];
+
+const demoEvents = [
+  { time_label: "2026-11-29T09:00:00Z", backend: "plain", action: "start", service: "demo-web", outcome: "ok", detail: "Running" },
+  { time_label: "2026-11-29T09:05:00Z", backend: "plain", action: "stop", service: "demo-web", outcome: "ok", detail: "Stopped" },
 ];
 
 function demoFormat(template, vars) {
@@ -95,6 +101,10 @@ async function demoInvoke(cmd, args = {}) {
           pid: svc.pid,
           enabled: svc.enabled,
           can_control: svc.can_control,
+          control_hint: svc.deferred_runtime
+            ? demoFormat(strings["card-deferred-hint"] ?? "deferred: {$runtime}", { runtime: svc.deferred_runtime })
+            : (svc.can_control ? null : (strings["card-no-control-hint"] ?? null)),
+          management_native: false,
           ports: svc.ports.map((p) => ({
             port: p.port,
             protocol_label: strings[p.proto_key] ?? "?",
@@ -103,6 +113,8 @@ async function demoInvoke(cmd, args = {}) {
           })),
         })),
       };
+    case "service_events":
+      return demoEvents;
     case "service_action": {
       const svc = demoServices.find((s) => s.id === args.id);
       if (!svc || !svc.can_control) throw new Error(strings["card-no-control-hint"] ?? "not controllable");
@@ -230,13 +242,30 @@ function cardNode(svc) {
   const actions = el("div", "card-actions");
   const noControl = !svc.can_control;
   const running = svc.state_raw === "running";
-  const hint = noControl ? tr("card-no-control-hint") : "";
+  const hint = noControl ? (svc.control_hint ?? tr("card-no-control-hint")) : "";
   actions.appendChild(actionButton(svc.id, "start", tr("btn-start"), noControl || running, hint));
   actions.appendChild(actionButton(svc.id, "stop", tr("btn-stop"), noControl || !running, hint));
   actions.appendChild(actionButton(svc.id, "restart", tr("btn-restart"), noControl || !running, hint));
   card.appendChild(actions);
 
   return card;
+}
+
+function renderEvents(events) {
+  const list = document.getElementById("events-list");
+  const empty = document.getElementById("events-empty");
+  list.textContent = "";
+  empty.hidden = events.length > 0;
+  for (const ev of events) {
+    const item = el("li", `event outcome-${ev.outcome}`);
+    item.appendChild(el("span", "event-time", ev.time_label));
+    item.appendChild(el("span", "event-backend", ev.backend));
+    item.appendChild(el("span", "event-action", ev.action));
+    item.appendChild(el("span", "event-service", ev.service));
+    item.appendChild(el("span", "event-outcome", ev.outcome));
+    if (ev.detail) item.appendChild(el("span", "event-detail", ev.detail));
+    list.appendChild(item);
+  }
 }
 
 function render(state) {
@@ -264,6 +293,13 @@ function render(state) {
 async function refresh() {
   const state = await invoke("dashboard_state");
   render(state);
+  try {
+    renderEvents(await invoke("service_events", { lines: 50 }));
+  } catch (err) {
+    // The activity panel is best-effort; the dashboard stays primary.
+    // (No flash: an event-panel failure would otherwise spam every refresh.)
+    console.warn("service_events failed:", err);
+  }
 }
 
 let statusTimer = null;

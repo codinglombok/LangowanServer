@@ -7,12 +7,21 @@ dashboard or one CLI — with side-by-side versions, per-project pinning and a
 declarative plugin system. 100% Rust, no Electron, no bundled server
 binaries.
 
-> **Status: milestone M0 (foundation).** The workspace, the service-control
-> core, the CLI and the dashboard shell are real and tested. Installing
-> real runtimes through the GUI is planned for M2 — see the
-> [roadmap](docs/roadmap.md) before relying on anything, and the
-> [tech-debt ledger](docs/tech_debt.md) for everything not implemented yet.
-> Unimplemented features fail loudly, never fake success.
+> **Status: milestones M0–M2 (foundation + runtime installer + real service
+> control).** The
+> workspace, the service-control core, the CLI and the dashboard shell are
+> real and tested (M0). M1 added the runtime downloader: eight runtime
+> manifests with official-source SHA-256 checksums, `langowanserver install
+> <runtime> --version <V>` (resumable download, checksum verify, zip-slip-safe
+> extraction, atomic install), stack presets (LAMP, LEMP, …) and
+> `langowanserver logs <svc>`. M2 made service control real per OS: Windows
+> SCM services with UAC elevation, macOS launchd user agents, Linux systemd
+> user units with a plain-process fallback, port-conflict reporting with the
+> owning pid, and a service-action event log (`logs --events` + dashboard
+> panel). PostgreSQL/MongoDB service control is planned for M5 — see the
+> [roadmap](docs/roadmap.md) before relying on
+> anything, and the [tech-debt ledger](docs/tech_debt.md) for everything not
+> implemented yet. Unimplemented features fail loudly, never fake success.
 
 | Badges | |
 | --- | --- |
@@ -40,6 +49,49 @@ pt-BR, zh-CN, ru, ja, ko, ar, hi machine-drafted pending review),
 - **Foundations** — typed domain model, transactional stack-file edits with
   timestamped backups, Fluent i18n with zero hardcoded UI strings (CI
   enforced), append-only development audit trail in `logs/`.
+
+## What works in M1
+
+- **Runtime installer** — `langowanserver install <runtime> --version <V>`
+  downloads the official distribution pinned in `manifests/*.toml`
+  (apache, nginx, mysql, mariadb, postgresql, mongodb, php, sqlite),
+  resumes interrupted downloads, verifies the SHA-256 **before** extracting
+  (zip-slip protected), and atomically installs under
+  `<root>/<runtime>/<version>` with a `provenance.json`. Progress events
+  drive the CLI output (and, later, the GUI). Unknown runtimes, versions,
+  variants or targets fail with the honest list of what *is* available.
+- **Stack presets** — `langowanserver presets` lists the LAMP / LEMP /
+  PHP+SQLite / PHP+PostgreSQL / MEAN-ish recipes from `stacks/*.toml`.
+- **Service logs** — services log to `<run_dir>/<svc>.log`;
+  `langowanserver logs <svc> [--follow] [--lines N]` reads and follows
+  them, rotation-aware.
+
+## What works in M2
+
+- **Real service control per OS** — stack services with
+  `management = "native"` are registered with the OS: Windows SCM services
+  (`langowanserver-<id>`, installed/removed via `sc.exe` behind per-action
+  UAC prompts, state mapped from `sc query`, last-resort
+  `taskkill /PID <pid> /T`), macOS launchd user agents
+  (`~/Library/LaunchAgents`), Linux systemd user units
+  (`~/.config/systemd/user`) with an **automatic plain-process fallback**
+  when systemd is absent (containers, WSL1).
+  `langowanserver service install/uninstall <svc>` manages registrations;
+  PostgreSQL/MongoDB control is refused explicitly (M5 — tech_debt #21).
+- **Port conflict reporting** — `status` shows the owning pid and process
+  name of an occupied port (Linux `/proc/net` parsing incl. IPv6, macOS
+  `lsof`, Windows `netstat -ano`), reports privileged ports as
+  `permission-denied` instead of "free", and suggests the next free port.
+- **Service-action event log** — every install/uninstall/start/stop lands in
+  an in-app ring buffer (dashboard activity panel) mirrored to
+  `<run_dir>/service-events.jsonl`; `langowanserver logs --events` reads it
+  from the CLI.
+- **Graceful stop everywhere** — SIGTERM → configurable wait → SIGKILL per
+  backend; Windows ends with the tree kill only as the last resort.
+- Docs: [ADR-0006](docs/adr/ADR-0006-service-control-per-os.md) and
+  [docs/service-control.md](docs/service-control.md) — per-OS behavior,
+  stack examples and the manual Windows/macOS test checklists for what CI
+  cannot exercise (CI covers the Linux path and the fallback).
 
 ## Quickstart (CLI)
 
@@ -112,6 +164,7 @@ review (`docs/i18n.md`, `docs/tech_debt.md` #9).
 | [docs/design.md](docs/design.md) | dashboard/panels UX, wireframes-as-text |
 | [docs/roadmap.md](docs/roadmap.md) | M0..M9 with acceptance criteria |
 | [docs/decision.md](docs/decision.md) + [docs/adr/](docs/adr) | every decision and its reasoning |
+| [docs/service-control.md](docs/service-control.md) | M2 service control: per-OS behavior, examples, manual test checklists |
 | [docs/tech_debt.md](docs/tech_debt.md) | the honest ledger: impact, payoff plan, owner milestone |
 | [docs/plugin-development.md](docs/plugin-development.md) | plugin manifest spec (plan for M5) |
 | [docs/build-from-source.md](docs/build-from-source.md) | per-OS compile guide + "build on GitHub instead" |

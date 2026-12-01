@@ -87,3 +87,10 @@ about-back = Zurück zum Dashboard
 
 tray-show = LangowanServer anzeigen
 tray-quit = Beenden
+
+# M2: service activity + deferred runtimes (postgresql/mongodb land in M5)
+events-title = Dienstaktivität
+events-empty = Noch keine Dienstaktionen aufgezeichnet.
+card-deferred-hint = Die Dienststeuerung für {$runtime} ist für den Meilenstein M5 geplant — siehe docs/tech_debt.md (#21).
+msg-runtime-deferred = {$id} verwendet die Laufzeitumgebung {$runtime}, deren Dienststeuerung für den Meilenstein M5 geplant ist (tech_debt #21).
+msg-not-installed = {$id} ist noch nicht als Betriebssystemdienst installiert — führen Sie den CLI-Befehl aus: langowanserver service install {$id}.

@@ -1,0 +1,37 @@
+# PostgreSQL (id: postgresql)
+#
+# Official project page: https://www.postgresql.org/ (PostgreSQL Licence).
+#
+# OFFICIAL SOURCES ONLY: PostgreSQL does not ship official Windows/macOS
+# binaries — the installers on postgresql.org come from EnterpriseDB, a third
+# party. Per the M1 milestone rule ("MongoDB/PostgreSQL builds come from
+# official sources only") this manifest pins the official *source* tarballs
+# from ftp.postgresql.org and nothing else. Windows/macOS therefore have no
+# package pinned yet — the installer reports "no package for target" instead
+# of silently using a third-party build (docs/tech_debt.md #19).
+#
+# Checksum provenance (per package):
+# - linux-x64: sha256 copied from the official sidecar file
+#   https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz.sha256
+#
+# Notes:
+# - Source distribution (package_kind = "source"): extracting yields the
+#   PostgreSQL source tree; a build step is planned work
+#   (docs/tech_debt.md #19). PostgreSQL Licence permits local compilation;
+#   LangowanServer redistributes nothing.
+
+id = "postgresql"
+display_name = "PostgreSQL"
+category = "database"
+homepage = "https://www.postgresql.org/"
+
+[[versions]]
+version = "18.7"
+
+[[versions.packages]]
+target = "linux-x64"
+url = "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz"
+sha256 = "19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7"
+archive = "tar-gz"
+strip_components = 1
+package_kind = "source"
