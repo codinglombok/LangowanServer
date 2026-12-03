@@ -12,6 +12,13 @@ the stack-file and manifest schemas are explicitly allowed to break until
 
 ## [Unreleased]
 
+### Dependency maintenance
+
+#### Changed
+
+- Updated the Rust workspace dependencies, including Reqwest, TOML, ZIP,
+  SHA-2, and Tauri; the minimum supported Rust version is now 1.92.
+
 ### Milestone M2 — real service control per OS (2026-11-29, session 5)
 
 #### Added

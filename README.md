@@ -27,7 +27,7 @@ binaries.
 | --- | --- |
 | CI | [![CI](https://github.com/codinglombok/LangowanServer/actions/workflows/ci.yml/badge.svg)](https://github.com/codinglombok/LangowanServer/actions/workflows/ci.yml) |
 | License | [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE) |
-| Rust | [![rust](https://img.shields.io/badge/rust-stable%20%E2%89%A51.77-dea584.svg)](docs/build-from-source.md) |
+| Rust | [![rust](https://img.shields.io/badge/rust-stable%20%E2%89%A51.92-dea584.svg)](docs/build-from-source.md) |
 | Crates | [![crates.io](https://img.shields.io/crates/v/langowanserver-core.svg)](https://crates.io/crates/langowanserver-core) |
 
 *Canonical repository home: https://github.com/codinglombok/LangowanServer — source, releases, issue tracker and

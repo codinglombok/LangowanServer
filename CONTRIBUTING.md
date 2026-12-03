@@ -29,7 +29,7 @@ will save both of us a review round.
 
 ## Development setup
 
-Follow `docs/build-from-source.md` for your OS (Rust stable ≥ 1.77; Linux
+Follow `docs/build-from-source.md` for your OS (Rust stable ≥ 1.92; Linux
 needs the webkit2gtk-4.1 stack for the desktop shell). Then verify locally
 exactly what CI will run:
 
