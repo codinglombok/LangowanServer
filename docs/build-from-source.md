@@ -10,7 +10,7 @@ no C++ toolchain.
 
 ## Prerequisites (all OS)
 
-- **Rust** stable ≥ 1.77 (`rustup default stable`). One workspace, one
+- **Rust** stable ≥ 1.92 (`rustup default stable`). One workspace, one
   command builds everything.
 - Git (to clone).
 

@@ -2,7 +2,7 @@
 
 Every significant third-party crate LangowanServer uses: what it does here,
 the locked version, its license, and the alternatives that were considered
-and rejected. Versions below are read from `Cargo.lock` (M0) — the source of
+and rejected. Versions below are read from `Cargo.lock` — the source of
 truth — with license strings fetched from the crates.io registry API.
 License compatibility: every dependency is MIT and/or Apache-2.0, matching
 our dual license (ADR-0003).
@@ -11,17 +11,25 @@ our dual license (ADR-0003).
 
 | Crate | Locked version | License | Used by | Role |
 | --- | --- | --- | --- | --- |
-| `tauri` | 2.12.7 | Apache-2.0 OR MIT | `crates/app` | Desktop shell: window, tray, IPC commands, embedded static UI. Feature flags used: `tray-icon`. |
-| `tauri-build` | 2.7.6 | Apache-2.0 OR MIT | `crates/app` (build script) | Compile-time config validation, asset embedding, Windows resource/icon embedding. |
-| `fluent` | 0.16.1 | Apache-2.0 OR MIT | `crates/core::i18n` | Fluent FTL parsing + formatting for all UI strings (ADR-0004). |
+| `tauri` | 2.13.0 | Apache-2.0 OR MIT | `crates/app` | Desktop shell: window, tray, IPC commands, embedded static UI. Feature flags used: `tray-icon`. |
+| `tauri-build` | 2.8.0 | Apache-2.0 OR MIT | `crates/app` (build script) | Compile-time config validation, asset embedding, Windows resource/icon embedding. |
+| `fluent` | 0.17.0 | Apache-2.0 OR MIT | `crates/core::i18n` | Fluent FTL parsing + formatting for all UI strings (ADR-0004). |
 | `unic-langid` | 0.9.6 | MIT OR Apache-2.0 | `crates/core::i18n` | `LanguageIdentifier` parsing/validation for locale switch. |
 | `clap` | 4.6.10 | MIT OR Apache-2.0 | `crates/cli` | CLI parsing, help/version generation (`--stack`, subcommands). |
 | `anyhow` | 1.0.105 | MIT OR Apache-2.0 | `crates/cli` | Boundary error context + `error: {chain}` printing. |
 | `serde` | 1.0.229 | MIT OR Apache-2.0 | `core`, `app` | Derive-based (de)serialization: stack files, manifests, Tauri payloads. |
 | `thiserror` | 2.0.21 | MIT OR Apache-2.0 | `core`, `services` | Typed library errors (`CoreError`, `ServicesError`). |
-| `toml` | 0.8.23 | MIT OR Apache-2.0 | `core` | Stack/manifest file parse + pretty serialization. |
+| `toml` | 1.2.3 | MIT OR Apache-2.0 | `core`, `downloader` | Stack/manifest file parse + pretty serialization. |
 | `libc` | 0.2.191 | MIT OR Apache-2.0 | `services` (unix only) | `kill(pid, sig)` for SIGTERM/SIGKILL and liveness checks. |
-| `windows-sys` | 0.59.0 | MIT OR Apache-2.0 | `services` (windows only) | Raw win32 bindings: `OpenProcess`, `GetExitCodeProcess`, `TerminateProcess`, `CloseHandle`. |
+| `windows-sys` | 0.101.0 | MIT OR Apache-2.0 | `services` (windows only) | Raw win32 bindings: `OpenProcess`, `GetExitCodeProcess`, `TerminateProcess`, `CloseHandle`. |
+| `reqwest` | 0.13.5 | MIT OR Apache-2.0 | `downloader` | Rustls-backed async HTTP downloads with streaming and bounded redirects. |
+| `tokio` | 1.54.1 | MIT | `downloader`, `cli` | Async download runtime and CLI networking. |
+| `futures-util` | 0.3.34 | MIT OR Apache-2.0 | `downloader` | Stream helpers for HTTP response bodies. |
+| `sha2` | 0.11.3 | MIT OR Apache-2.0 | `downloader`, `cli` tests | SHA-256 integrity verification for downloaded archives. |
+| `zip` | 9.9.0 | MIT OR Apache-2.0 | `downloader` | ZIP archive extraction with path traversal checks. |
+| `tar` | 0.4.46 | MIT OR Apache-2.0 | `downloader` | TAR archive extraction. |
+| `flate2` | 1.1.11 | MIT OR Apache-2.0 | `downloader` | Gzip decompression for TAR archives. |
+| `lzma-rs` | 0.3.0 | MIT OR Apache-2.0 | `downloader` | XZ decompression for TAR archives. |
 
 ## Dev/test dependencies
 
@@ -34,9 +42,6 @@ our dual license (ADR-0003).
 
 | Future crate | For | Milestone | Candidate | Alternatives considered |
 | --- | --- | --- | --- | --- |
-| HTTP client | downloader fetch (ADR-0002) | M2 | `ureq` (blocking, small, rustls) over `reqwest` — no tokio-full-stack needed for verify-then-extract pipeline; revisit if async streaming UI progress demands it | `reqwest` (heavier), `curl` bindings (C dep — violates no-C++ stance) |
-| SHA-2 | checksum verification | M2 | `sha2` (pure Rust, RustCrypto) | `ring` (fine but heavier build; only needs SHA-256) |
-| Archives | extraction | M2 | `flate2` + `tar` (+ `xz2`/`bzip2` as needed), `zip` | `libarchive` bindings (C dep) |
 | Windows SCM | native services | M2 | `windows` crate (typed win32) | raw `windows-sys` (fine for the 4 calls we need today) |
 | Config parsing | php.ini/my.cnf editing | M1 | hand-rolled, format-preserving (needed for diff-style edits) | `config-rs` (loses formatting; wrong tool) |
 
